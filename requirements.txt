@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+pydantic>=2
+pypdf
+httpx
+pytest
+python-dotenv
+ddgs

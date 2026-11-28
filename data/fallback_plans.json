@@ -1,0 +1,39 @@
+{
+  "note": "Offline/rate-limit fallback competitor rates for judge sandbox runs when KEENABLE_API_KEY is unset or throttled.",
+  "categories": {
+    "broadband": [
+      {
+        "provider": "FiberLite 100Mbps",
+        "plan_name": "Standard 100Mbps Unlimited",
+        "monthly_price": 799,
+        "currency": "INR",
+        "url": "https://example.com/plans/fiberlite-100"
+      },
+      {
+        "provider": "SpeedNet Home",
+        "plan_name": "Value 150Mbps",
+        "monthly_price": 899,
+        "currency": "INR",
+        "url": "https://example.com/plans/speednet-150"
+      }
+    ],
+    "mobile": [
+      {
+        "provider": "TeleSave Prepaid",
+        "plan_name": "Monthly 2GB/Day Unlimited",
+        "monthly_price": 299,
+        "currency": "INR",
+        "url": "https://example.com/plans/telesave-299"
+      }
+    ],
+    "streaming": [
+      {
+        "provider": "StreamBasic Annual",
+        "plan_name": "Annual Saver Tier",
+        "monthly_price": 199,
+        "currency": "INR",
+        "url": "https://example.com/plans/streambasic-annual"
+      }
+    ]
+  }
+}

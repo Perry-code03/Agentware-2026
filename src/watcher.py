@@ -1,0 +1,91 @@
+"""Read bills from Gmail or load them from local files."""
+
+import imaplib
+import os
+import ssl
+from email import policy
+from email.message import EmailMessage
+from email.parser import BytesParser
+from hashlib import sha256
+from io import BytesIO
+from pathlib import Path
+
+from dotenv import load_dotenv
+from pypdf import PdfReader
+
+from src.policy import MAX_EMAILS_PER_RUN, PolicyEngine
+from src.schemas import RawEmail
+
+
+def _pdf_text(content: bytes) -> str:
+    reader = PdfReader(BytesIO(content))
+    return "\n".join(page.extract_text() or "" for page in reader.pages)
+
+
+def _parse_email(content: bytes) -> RawEmail:
+    message: EmailMessage = BytesParser(policy=policy.default).parsebytes(content)
+    body = message.get_body(preferencelist=("plain", "html"))
+    attachments = [
+        _pdf_text(part.get_payload(decode=True))
+        for part in message.iter_attachments()
+        if part.get_content_type() == "application/pdf"
+        or (part.get_filename() or "").lower().endswith(".pdf")
+    ]
+    return RawEmail(
+        message_id=str(message.get("Message-ID", "")).strip() or _file_id(content),
+        sender=str(message.get("From", "")),
+        subject=str(message.get("Subject", "")),
+        body=body.get_content(errors="replace") if body else "",
+        attachment_text="\n".join(attachments),
+        is_html=body is not None and body.get_content_type() == "text/html",
+    )
+
+
+def _file_id(content: bytes) -> str:
+    return f"sha256:{sha256(content).hexdigest()}"
+
+
+def load_local_file(path: str | Path) -> RawEmail:
+    """Read an EML, PDF, or UTF-8 text fixture through the offline entry point."""
+    path = Path(path)
+    suffix = path.suffix.lower()
+    if suffix not in {".eml", ".pdf", ".txt"}:
+        raise ValueError("Bill files must use .eml, .pdf, or .txt")
+    PolicyEngine().check_action("load_local_file")
+    content = path.read_bytes()
+    if suffix == ".eml":
+        return _parse_email(content)
+    body = _pdf_text(content) if suffix == ".pdf" else content.decode("utf-8-sig")
+    return RawEmail(message_id=_file_id(content), sender="", subject=path.name, body=body)
+
+
+def _require_ok(status: str, operation: str) -> None:
+    if status != "OK":
+        raise RuntimeError(f"IMAP {operation} failed")
+
+
+def fetch_unread_bills_imap() -> list[RawEmail]:
+    """Fetch up to the run limit from Gmail without marking messages as read."""
+    PolicyEngine().check_action("fetch_unread_bills_imap")
+    load_dotenv()
+    host = os.getenv("IMAP_HOST")
+    user = os.getenv("IMAP_USER")
+    password = os.getenv("IMAP_APP_PASSWORD")
+    if not host or not user or not password:
+        raise RuntimeError("Set IMAP_HOST, IMAP_USER, and IMAP_APP_PASSWORD before fetching bills")
+
+    bills = []
+    with imaplib.IMAP4_SSL(host, ssl_context=ssl.create_default_context(), timeout=30) as connection:
+        connection.login(user, password)
+        status, _ = connection.select("INBOX", readonly=True)
+        _require_ok(status, "select")
+        status, results = connection.uid("SEARCH", None, "UNSEEN")
+        _require_ok(status, "search")
+        for uid in results[0].split()[:MAX_EMAILS_PER_RUN]:
+            status, parts = connection.uid("FETCH", uid, "(BODY.PEEK[])")
+            _require_ok(status, "fetch")
+            content = next((part[1] for part in parts if isinstance(part, tuple)), None)
+            if not isinstance(content, bytes):
+                raise RuntimeError("IMAP fetch returned no email body")
+            bills.append(_parse_email(content))
+    return bills
