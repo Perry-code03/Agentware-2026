@@ -118,7 +118,7 @@ main{padding-top:24px!important;padding-bottom:36px!important}
 <script>
 const byId = id => document.getElementById(id);
 const badges = new Set(["ALLOW","DRAFT_ONLY","BLOCK","REDACTED","KILLED"]);
-const hiddenApprovals = new Set(), rulesForm = byId("rules");
+const hiddenApprovals = new Set(), openDrafts = new Set(), rulesForm = byId("rules");
 const money = (value,currency) => new Intl.NumberFormat(undefined,{style:"currency",currency}).format(value);
 let stream, runId, busy = false, paused = false, rulesDirty = false;
 let billsSignature, approvalsSignature, refreshVersion = 0;
@@ -176,11 +176,19 @@ function watch(id, active) {
   status(active ? "Watchdog running…" : "Loading the last run…");
   const connection = new EventSource("/events?run_id=" + encodeURIComponent(id));
   stream = connection;
-  connection.onmessage = event => render(JSON.parse(event.data));
+  let visionWarning;
+  connection.onmessage = event => {
+    const entry = JSON.parse(event.data);
+    render(entry);
+    if (entry.state === "VISION_SKIPPED") {
+      visionWarning = entry.detail;
+      status(visionWarning);
+    }
+  };
   connection.addEventListener("done",event => {
     connection.close(); controls(false);
     const code = JSON.parse(event.data).exit_code;
-    status(code === 130 ? "Run stopped." : code ? "Run failed. See the execution stream." : "Run complete.");
+    status(code === 130 ? "Run stopped." : code ? "Run failed. See the execution stream." : (visionWarning || "Run complete."));
     void refresh().catch(() => {});
   });
   connection.onerror = () => status("Live stream interrupted. Reconnecting…");
@@ -339,6 +347,8 @@ function renderReport(report) {
   if (actions.alert_sent) ready.append(node("span","Alert sent","badge ALLOW"));
   if (actions.draft_body) {
     const draft = node("details",""), copy = node("button","Copy email","action");
+    draft.dataset.billId = report.id;
+    draft.open = openDrafts.has(report.id);
     const email = [actions.draft_subject && "Subject: " + actions.draft_subject,actions.draft_body].filter(Boolean).join("\n\n");
     draft.append(node("summary","Email draft · " + actions.gmail_draft_status.replaceAll("_"," ").toLowerCase()),
                  node("pre",email,"draft-text"),copy);
@@ -367,7 +377,12 @@ function showBills(reports) {
   toggle.textContent = showAllBills ? "Show fewer" : "Show all (" + reports.length + ")";
   toggle.setAttribute("aria-expanded", String(showAllBills));
   const visibleReports = showAllBills ? reports : reports.slice(0,3);
-  byId("bills").replaceChildren(...visibleReports.map(renderReport));
+  const cards = byId("bills");
+  for (const draft of cards.querySelectorAll("details[data-bill-id]")) {
+    if (draft.open) openDrafts.add(draft.dataset.billId);
+    else openDrafts.delete(draft.dataset.billId);
+  }
+  cards.replaceChildren(...visibleReports.map(renderReport));
 }
 byId("show-all-bills").onclick = () => {
   showAllBills = !showAllBills;
