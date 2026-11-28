@@ -7,3 +7,7 @@ __pycache__/
 *.sqlite3
 kill.flag
 .pytest_cache/
+
+incoming_bills/*
+!incoming_bills/.gitkeep
+drafts/

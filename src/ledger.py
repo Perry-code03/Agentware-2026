@@ -7,6 +7,8 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+from src.preferences import SCHEMA as PREFERENCES_SCHEMA, Preferences, read_rules
+from src.reports import REPORT_SCHEMA
 from src.schemas import BillRecord, RawEmail
 
 _SCHEMA = """
@@ -38,7 +40,8 @@ class Ledger:
     def __init__(self, path: str | Path = "billguard.db") -> None:
         self.path = path
         with closing(self._connect()) as connection:
-            connection.executescript(_SCHEMA)
+            connection.executescript(_SCHEMA + PREFERENCES_SCHEMA + REPORT_SCHEMA)
+        self.preferences = Preferences(self._connect)
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path)
@@ -81,6 +84,21 @@ class Ledger:
                 "SELECT 1 FROM processed_messages WHERE message_id = ?", (message_id,)
             ).fetchone() is not None
 
+    def previous_bill_amount(self, bill: BillRecord, message_id: str) -> float | None:
+        with closing(self._connect()) as connection:
+            row = connection.execute(
+                """
+                SELECT prior.amount FROM bills AS prior
+                JOIN bills AS current ON current.message_id = ?
+                WHERE prior.vendor = ? COLLATE NOCASE AND prior.currency = ?
+                  AND prior.billing_cycle = ? COLLATE NOCASE
+                  AND (prior.created_at, prior.id) < (current.created_at, current.id)
+                ORDER BY prior.created_at DESC, prior.id DESC LIMIT 1
+                """,
+                (message_id, bill.vendor.strip(), bill.currency, bill.billing_cycle.strip()),
+            ).fetchone()
+        return row[0] if row else None
+
     def detect_anomalies(self, bill: BillRecord, *, today: date | None = None) -> list[str]:
         """Compare a candidate bill against stored history without recording it."""
         with closing(self._connect()) as connection:
@@ -102,13 +120,15 @@ class Ledger:
             (*keys, bill.amount, (today - timedelta(days=7)).isoformat()),
         ).fetchone()
 
+        rules = read_rules(connection)
+        multiplier = 1 + Decimal(str(rules.hike_alert_pct)) / 100
         flags = []
-        if previous and Decimal(str(bill.amount)) > Decimal(str(previous[0])) * Decimal("1.10"):
+        if previous and Decimal(str(bill.amount)) > Decimal(str(previous[0])) * multiplier:
             flags.append("PRICE_HIKE")
         if duplicate:
             flags.append("DUPLICATE_CHARGE")
         if bill.is_free_trial and bill.trial_end_date:
-            if 0 <= (bill.trial_end_date - today).days <= 5:
+            if 0 <= (bill.trial_end_date - today).days <= rules.trial_alert_days:
                 flags.append("FREE_TRIAL_EXPIRING")
         return flags
 

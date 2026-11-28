@@ -28,7 +28,7 @@ main{padding-top:24px!important;padding-bottom:36px!important}
 #kill{padding:11px 16px;color:white;background:#c92345;border:1px solid #f56b85;border-radius:10px;font-weight:800;letter-spacing:.05em;white-space:nowrap}
 #kill:hover:not(:disabled){background:#aa1c37}
 #status{min-height:23px;margin:11px 2px 15px;color:var(--muted)}
-.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .metric{padding:15px 17px;min-height:88px}.metric span{display:block;color:var(--muted);font-size:12px;font-weight:650}
 .metric strong{display:block;margin-top:6px;line-height:1.35;white-space:pre-line;overflow-wrap:anywhere;font-size:clamp(16px,2vw,22px);font-variant-numeric:tabular-nums}
 .activity{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
@@ -47,6 +47,22 @@ main{padding-top:24px!important;padding-bottom:36px!important}
 .bill-flags{font-size:13px;color:#9a411d;margin-top:5px}
 @media (max-width:800px){.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.activity{grid-template-columns:1fr}}
 @media (max-width:520px){.frame{padding-inline:14px}.controls{grid-template-columns:1fr}.metric{padding:12px}.top{min-height:90px}#kill{padding:8px;font-size:12px}}
+.rules{display:flex;flex-wrap:wrap;gap:12px;padding:15px 20px;align-items:end}.rules label{display:grid;flex:1;min-width:130px;gap:4px;color:var(--muted);font-size:13px}.rules input{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit}.action{padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font-weight:650}.primary{background:var(--blue);color:white}.action-row{display:flex;gap:8px;margin-top:8px}.section-panel{margin-bottom:16px}.feedback{padding:0 20px;color:var(--muted)}.feedback:empty{display:none}.watch-status{display:flex;align-items:center;justify-content:space-between}.tool-arguments{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 12px;font-size:12px}.tool-arguments dd{margin:0;overflow-wrap:anywhere;font-family:monospace}
+.report-section{margin:0 0 18px}.reports{display:grid;gap:16px}.report{background:white;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.report-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;padding:20px 22px;background:#eaf0ff;border-bottom:1px solid var(--line)}
+.report-head h3{margin:0;font-size:24px;letter-spacing:-.025em;overflow-wrap:anywhere}.report-head{color:var(--ink)}.report-head p,.report-note{color:var(--muted);font-size:13px}
+.report-amount{text-align:right;font-variant-numeric:tabular-nums}.report-amount strong{display:block;font-size:24px}
+.report-badges,.guardrails,.report-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:9px}
+.report-badge{padding:3px 8px;border-radius:999px;background:#fff0ca;color:#774404;font-size:11px;font-weight:800;letter-spacing:.025em}.report-badge.clean{background:#daf6e8;color:#12633e}
+.report-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}.report-block{padding:16px 22px;min-width:0}.report-grid>.report-block+.report-block{border-left:1px solid var(--line)}
+.report-block h4{margin:0 0 8px;font-size:15px}.report-table-wrap{overflow:auto}.report-table{border-collapse:collapse;width:100%;font-size:13px}
+.report-table th,.report-table td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.report-table td:first-child{white-space:normal;min-width:120px}.report-table th{color:var(--muted);font-size:11px}.report-table .gain{color:#12633e;font-weight:800}
+.report-table a,.report-link{color:#2346b9}.report-link{display:inline-block;text-decoration:none}
+.security-list{margin:8px 0 0;padding-inline-start:18px;font-size:13px;overflow-wrap:anywhere}
+.report-bottom{border-top:1px solid var(--line)}.report-actions details{flex-basis:100%}.report-actions summary,.execution summary{cursor:pointer;font-weight:700}.draft-text{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:var(--paper);padding:12px;border-radius:8px}
+.execution{margin-top:16px}.execution summary h2{display:inline}.compact{padding:12px 20px}
+@media(max-width:740px){.report-grid{grid-template-columns:1fr}.report-grid>.report-block+.report-block{border-left:0;border-top:1px solid var(--line)}.report-head{padding:16px}.report-head h3,.report-amount strong{font-size:19px}.report-block{padding:15px}}
 </style>
 </head>
 <body>
@@ -57,110 +73,125 @@ main{padding-top:24px!important;padding-bottom:36px!important}
 <main class="frame">
   <section class="controls" aria-label="Start a watchdog run">
     <button id="gmail" class="control" type="button"><span class="icon" aria-hidden="true">↻</span><span><strong>Run Gmail Watchdog Now</strong><span class="hint">Scan unread bills in your configured inbox.</span></span></button>
-    <button id="upload" class="control" type="button"><span class="icon" aria-hidden="true">↑</span><span><strong>Test Bill PDF</strong><span class="hint">Drop a PDF here or choose a file. Up to 15 MiB.</span></span></button>
-    <input id="file" type="file" accept=".pdf,application/pdf" hidden>
+    <button id="upload" class="control" type="button"><span class="icon" aria-hidden="true">↑</span><span><strong>Test Bill PDF or Image</strong><span class="hint">Drop a bill file here or choose one. Up to 15 MiB.</span></span></button>
+    <input id="file" type="file" accept=".pdf,.eml,.txt,.jpg,.jpeg,.png,.webp" hidden>
   </section>
-  <p id="status" role="status">Loading dashboard…</p>
+  <div class="watch-status"><p id="status" role="status">Loading dashboard…</p><button id="resume" class="action" type="button" hidden>Resume watcher</button></div>
   <section class="metrics" aria-label="Watchdog metrics">
     <div class="metric"><span>Bills detected</span><strong id="count">0</strong></div>
     <div class="metric"><span>Monthly burn</span><strong id="monthly">—</strong></div>
     <div class="metric"><span>Annual burn</span><strong id="annual">—</strong></div>
     <div class="metric"><span>LLM tokens</span><strong id="tokens">0</strong></div>
     <div class="metric"><span>Estimated LLM cost</span><strong id="cost">$0.000000</strong></div>
+    <div class="metric"><span>Total estimated annual savings</span><strong id="savings">—</strong></div>
   </section>
-  <section class="activity" aria-label="Run results">
-    <div class="panel">
-      <div class="panel-head"><h2>Execution stream</h2></div>
-      <p id="empty-log" class="empty">Run events will appear here.</p>
-      <ol id="log" class="list" aria-label="Run events"></ol>
-    </div>
-    <div class="panel">
-      <div class="panel-head"><h2>Detected bills</h2></div>
-      <p id="empty-bills" class="empty">Bills processed in this run will appear here.</p>
-      <ul id="bills" class="list"></ul>
-    </div>
+  <section class="report-section" aria-labelledby="reports-heading">
+    <div class="panel-head compact"><h2 id="reports-heading">Bill Analysis Reports</h2></div>
+    <p id="empty-bills" class="empty">Processed bills will appear here.</p>
+    <div id="bills" class="reports"></div>
+    <div class="action-row"><button id="show-all-bills" class="action" type="button"
+      aria-controls="bills" aria-expanded="false" hidden>Show all</button></div>
   </section>
+  <section class="panel section-panel">
+    <div class="panel-head"><h2>Budget Rules</h2></div>
+    <form id="rules" class="rules">
+      <label>Monthly cap (INR)<input required name="monthly_budget_cap" type="number" min="0" max="1000000000" step="0.01"></label>
+      <label>Hike alert (%)<input required name="hike_alert_pct" type="number" min="0" max="1000" step="0.01"></label>
+      <label>Trial notice (days)<input required name="trial_alert_days" type="number" min="0" max="365"></label>
+      <label>Min. annual savings (bill currency)<input required name="min_annual_savings" type="number" min="0" max="1000000000" step="0.01"></label>
+      <button class="action primary" type="submit">Save rules</button>
+    </form>
+    <p id="rules-feedback" class="feedback" role="status"></p>
+  </section>
+  <section class="panel section-panel">
+    <div class="panel-head"><h2>Pending Approvals</h2></div>
+    <p id="empty-approvals" class="empty">No bills or drafts waiting for review.</p>
+    <ul id="approvals" class="list"></ul>
+    <p id="approval-feedback" class="feedback" role="status"></p>
+  </section>
+  <details class="panel execution">
+    <summary class="panel-head"><h2>Execution stream</h2></summary>
+    <p id="empty-log" class="empty">Run events will appear here.</p>
+    <ol id="log" class="list" aria-label="Run events"></ol>
+  </details>
 </main>
 <script>
 const byId = id => document.getElementById(id);
 const badges = new Set(["ALLOW","DRAFT_ONLY","BLOCK","REDACTED","KILLED"]);
-let stream, busy = false, latestState, detected = 0, homeBurn = {};
-const money = (value, currency) => new Intl.NumberFormat(undefined,{style:"currency",currency}).format(value);
-function node(tag, text, css) {
-  const item = document.createElement(tag);
-  item.textContent = text;
-  if (css) item.className = css;
-  return item;
+const hiddenApprovals = new Set(), rulesForm = byId("rules");
+const money = (value,currency) => new Intl.NumberFormat(undefined,{style:"currency",currency}).format(value);
+let stream, runId, busy = false, paused = false, rulesDirty = false;
+let billsSignature, approvalsSignature, refreshVersion = 0;
+let recentReports = [], showAllBills = false;
+function node(tag,text,css) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (css) element.className = css;
+  return element;
 }
 function status(text) { byId("status").textContent = text; }
 function controls(active) {
   busy = active;
   byId("gmail").disabled = byId("upload").disabled = active;
-  byId("kill").disabled = !active;
+  byId("kill").disabled = paused && !active;
+  byId("resume").hidden = !paused;
 }
-function burn(values) {
-  for (const period of ["monthly","annual"]) {
-    byId(period).textContent = Object.entries(values).map(([currency, totals]) => money(totals[period],currency)).join("\n") || "—";
-  }
+async function request(url,options) {
+  const response = await fetch(url,options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed.");
+  return data;
 }
 function render(event) {
-  if (["COMPLETE","FAILED","KILLED"].includes(event.state)) latestState = event.state;
-  byId("tokens").textContent = Number(event.tokens_used).toLocaleString();
-  byId("cost").textContent = "$" + Number(event.cost_usd).toFixed(6);
   const row = node("li",""), top = node("div","","event-top");
   top.append(node("strong",event.state.replaceAll("_"," "),"step"));
   if (badges.has(event.policy_verdict)) top.append(node("span",event.policy_verdict,"badge " + event.policy_verdict));
   top.append(node("time",new Date(event.utc_ts).toLocaleTimeString(),"when"));
   row.append(top);
-  const detail = [event.detail,event.rule_triggered,...(event.security_warnings || [])].filter(Boolean).join("\n");
+  const detail = [event.state === "TOOL_CALL" ? event.step : event.detail,event.rule_triggered,
+                  ...(event.security_warnings || [])].filter(Boolean).join("\n");
   if (detail) row.append(node("p",detail,"detail"));
-  const log = byId("log");
-  byId("empty-log").hidden = true;
-  log.append(row);
-  log.scrollTop = log.scrollHeight;
-  if (event.bill) {
-    const bill = event.bill, item = node("li","");
-    item.append(node("div",bill.vendor,"bill-title"));
-    item.append(node("div",[bill.plan,money(bill.amount,bill.currency),bill.cycle].filter(Boolean).join(" · "),"bill-plan"));
-    if (bill.flags.length) item.append(node("div",bill.flags.join(", ").replaceAll("_"," "),"bill-flags"));
-    byId("empty-bills").hidden = true;
-    byId("bills").prepend(item);
-    byId("count").textContent = ++detected;
+  if (event.state === "TOOL_CALL") row.append(node("code",event.tool));
+  const fields = event.arguments || event.tool_result;
+  if (fields && Object.keys(fields).length) {
+    const list = node("dl","","tool-arguments");
+    for (const [name,value] of Object.entries(fields)) {
+      list.append(node("dt",name), node("dd",typeof value === "string" ? value : JSON.stringify(value)));
+    }
+    row.append(list);
   }
-  if (event.burn) burn(event.burn);
+  const log = byId("log");
+  log.append(row); log.scrollTop = log.scrollHeight;
+  byId("empty-log").hidden = true;
+  byId("tokens").textContent = Number(event.tokens_used).toLocaleString();
+  byId("cost").textContent = "$" + Number(event.cost_usd).toFixed(6);
 }
 function watch(id, active) {
   if (stream) stream.close();
-  byId("log").replaceChildren(); byId("bills").replaceChildren();
-  byId("empty-log").hidden = byId("empty-bills").hidden = false;
-  byId("count").textContent = byId("tokens").textContent = "0";
-  byId("cost").textContent = "$0.000000";
-  burn(homeBurn);
-  detected = 0; latestState = "";
+  runId = id;
+  byId("log").replaceChildren();
+  byId("empty-log").hidden = false;
+  byId("tokens").textContent = "0"; byId("cost").textContent = "$0.000000";
   controls(active);
   status(active ? "Watchdog running…" : "Loading the last run…");
-  stream = new EventSource("/events?run_id=" + encodeURIComponent(id));
-  stream.onmessage = event => render(JSON.parse(event.data));
-  stream.addEventListener("done", event => {
-    stream.close(); controls(false);
+  const connection = new EventSource("/events?run_id=" + encodeURIComponent(id));
+  stream = connection;
+  connection.onmessage = event => render(JSON.parse(event.data));
+  connection.addEventListener("done",event => {
+    connection.close(); controls(false);
     const code = JSON.parse(event.data).exit_code;
-    status(code === 130 ? "Run stopped." : !code && latestState === "COMPLETE" ? "Run complete." : "Run failed. Check the stream for details.");
+    status(code === 130 ? "Run stopped." : code ? "Run failed. See the execution stream." : "Run complete.");
+    void refresh().catch(() => {});
   });
-  stream.onerror = () => status("Live stream interrupted. Reconnecting…");
-}
-async function request(url, options) {
-  const response = await fetch(url, options);
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.detail || "Request failed");
-  return data;
+  connection.onerror = () => status("Live stream interrupted. Reconnecting…");
 }
 async function start(file) {
   if (busy) return;
-  controls(true); byId("kill").disabled = true;
-  status(file ? "Uploading PDF…" : "Starting Gmail watchdog…");
+  controls(true);
+  status(file ? "Uploading bill…" : "Starting Gmail watchdog…");
   try {
-    const options = file ? {method:"POST",headers:{"Content-Type":"application/pdf"},body:file} : {method:"POST"};
-    const data = await request(file ? "/run/pdf" : "/run",options);
+    const options = file ? {method:"POST",headers:{"Content-Type":"application/octet-stream"},body:file} : {method:"POST"};
+    const data = await request(file ? "/run/upload?filename=" + encodeURIComponent(file.name) : "/run",options);
     watch(data.run_id,true);
   } catch (error) { controls(false); status(error.message); }
 }
@@ -179,16 +210,195 @@ for (const name of ["dragover","dragleave","drop"]) {
   });
 }
 byId("kill").onclick = async () => {
-  byId("kill").disabled = true; status("Stopping watchdog…");
-  try { await request("/kill",{method:"POST"}); }
-  catch (error) { byId("kill").disabled = !busy; status(error.message); }
+  byId("kill").disabled = true;
+  try { await request("/kill",{method:"POST"}); paused = true; controls(false); status("Automatic intake is paused."); }
+  catch (error) { controls(busy); status(error.message); }
 };
-controls(true); byId("kill").disabled = true;
-request("/status").then(data => {
-  homeBurn = data.burn;
-  if (data.run_id) watch(data.run_id,data.active);
-  else { burn(homeBurn); controls(false); status("Ready for a watchdog run."); }
-}).catch(error => { controls(false); status(error.message); });
+byId("resume").onclick = async () => {
+  try { await request("/watcher/resume",{method:"POST"}); paused = false; controls(busy); status("Automatic intake resumed."); }
+  catch (error) { status(error.message); }
+};
+rulesForm.oninput = () => { rulesDirty = true; };
+rulesForm.onsubmit = async event => {
+  event.preventDefault();
+  const values = Object.fromEntries(Array.from(new FormData(rulesForm), ([key,value]) => [key,Number(value)]));
+  try {
+    await request("/rules",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
+    rulesDirty = false; byId("rules-feedback").textContent = "Budget rules saved.";
+  } catch (error) { byId("rules-feedback").textContent = error.message; }
+};
+function approvalRow(item) {
+  const row = node("li",""), buttons = node("div","","action-row");
+  row.append(node("strong",item.vendor),node("p",item.action_type.replaceAll("_"," ") + " · " + item.summary,"detail"));
+  if (item.recipient || item.draft_body) {
+    const preview = node("details","");
+    preview.append(node("summary","Preview draft"),node("p",[item.recipient,item.draft_body].filter(Boolean).join("\n\n"),"detail"));
+    row.append(preview);
+  }
+  for (const [label,decision,css] of [["Approve","approve","action primary"],["Reject","reject","action"]]) {
+    const button = node("button",label,css);
+    button.type = "button";
+    button.onclick = async () => {
+      const feedback = byId("approval-feedback");
+      hiddenApprovals.add(item.id);
+      row.remove();
+      byId("empty-approvals").hidden = byId("approvals").children.length > 0;
+      try {
+        const result = await request("/approvals/" + item.id + "/" + decision,{method:"POST"});
+        feedback.textContent = result.draft ? "Draft exported to drafts/" + result.draft
+                                           : (decision === "approve" ? "Approved." : "Rejected.");
+      } catch (error) {
+        hiddenApprovals.delete(item.id);
+        approvalsSignature = undefined;
+        byId("approvals").append(row);
+        byId("empty-approvals").hidden = true;
+        feedback.textContent = error.message;
+      }
+      void refresh().catch(() => {});
+    };
+    buttons.append(button);
+  }
+  row.append(buttons);
+  return row;
+}
+const dateText = value => value ? new Date(value + "T00:00:00").toLocaleDateString() : "No date recorded";
+const sourceLabel = value => ({ddgs:"Live search",keenable:"Keenable",keenable_public:"Keenable",sandbox_fallback:"Reference price"})[value] || "Price source";
+function reportBadges(report) {
+  const {anomalies, security_report:security} = report;
+  const labels = [];
+  if (anomalies.flags.includes("PRICE_HIKE")) labels.push("PRICE HIKE");
+  if (anomalies.flags.includes("FREE_TRIAL_EXPIRING")) labels.push("TRIAL EXPIRING");
+  if (anomalies.duplicate_flag) labels.push("DUPLICATE");
+  if (security.redacted_count) labels.push("INJECTION BLOCKED");
+  if (anomalies.flags.includes("MONTHLY_BUDGET_EXCEEDED")) labels.push("OVER BUDGET");
+  if (!labels.length) labels.push(security.policy_blocks.some(rule => rule !== "DRAFT_ONLY") ? "REVIEW" : "CLEAN");
+  const group = node("div","","report-badges");
+  group.append(...labels.map(label => node("strong",label,"report-badge" + (label === "CLEAN" ? " clean" : ""))));
+  return group;
+}
+function planTable(offers,currency) {
+  if (!offers.length) return node("p","No cheaper plan found.","report-note");
+  const table = node("table","","report-table");
+  const headings = table.createTHead().insertRow();
+  for (const title of ["Plan","Monthly price","Estimated annual savings","Source"]) {
+    const header = node("th",title);
+    header.scope = "col"; headings.append(header);
+  }
+  const body = table.createTBody();
+  for (const plan of offers) {
+    const row = body.insertRow();
+    const name = plan.provider + " · " + plan.plan_name;
+    const cell = row.insertCell();
+    try {
+      const url = new URL(plan.url);
+      if (url.protocol !== "https:" || url.username || url.password) throw new Error();
+      const link = node("a",name); link.href = url.href; link.target = "_blank"; link.rel = "noopener noreferrer";
+      cell.append(link);
+    } catch (_) { cell.textContent = name; }
+    row.insertCell().textContent = money(plan.monthly_price,currency);
+    const savings = row.insertCell();
+    savings.append(node("strong",money(plan.annual_savings,currency),"gain"));
+    row.insertCell().textContent = sourceLabel(plan.source);
+  }
+  const wrap = node("div","","report-table-wrap"); wrap.append(table); return wrap;
+}
+function renderReport(report) {
+  const {bill, anomalies, security_report:security, actions_taken:actions} = report;
+  const card = node("article","","report"), heading = node("header","","report-head");
+  const left = node("div","");
+  left.append(node("h3",bill.vendor),node("p",bill.plan_name || "Plan name unavailable"),reportBadges(report));
+  const right = node("div","","report-amount");
+  const deadline = bill.renewal_date || bill.trial_end_date;
+  right.append(node("strong",money(bill.amount,bill.currency)),node("p",bill.billing_cycle),
+               node("p",deadline ? (bill.renewal_date ? "Due " : "Trial ends ") + dateText(deadline) : "Due date unavailable"));
+  heading.append(left,right);
+  const facts = [];
+  if (anomalies.previous_amount != null) facts.push("Previous bill " + money(anomalies.previous_amount,bill.currency));
+  if (anomalies.price_hike_pct != null) facts.push("+" + anomalies.price_hike_pct + "%");
+  if (anomalies.trial_days_left != null) facts.push(anomalies.trial_days_left < 0 ? "Trial ended"
+    : anomalies.trial_days_left === 0 ? "Trial ends today" : "Trial ends in " + anomalies.trial_days_left + " days");
+  const grid = node("div","","report-grid"), pricing = node("section","","report-block");
+  pricing.append(node("h4","Cheaper Online Plans"),planTable(report.cheaper_plans,bill.currency));
+  if (facts.length) pricing.append(node("p",facts.join(" · "),"report-note"));
+  const protection = node("section","","report-block"), rules = node("div","","guardrails");
+  rules.append(node("code","MAX_AUTO_SPEND=0","badge ALLOW"),node("code","DRAFT_ONLY","badge DRAFT_ONLY"));
+  protection.append(node("h4","Security & Guardrails"),rules);
+  const findings = [...security.firewall_warnings, ...security.policy_blocks.map(rule => "Policy: " + rule)];
+  if (findings.length) {
+    const list = node("ul","","security-list");
+    list.append(...findings.map(finding => node("li",finding)));
+    protection.append(list);
+  } else protection.append(node("p","No security findings recorded.","report-note"));
+  grid.append(pricing,protection);
+  const bottom = node("section","","report-block report-bottom"), ready = node("div","","report-actions");
+  bottom.append(node("h4","Ready Actions"));
+  if (actions.reminder_filename) {
+    const link = node("a","Download .ics Reminder","action primary report-link");
+    link.href = "/reminders/" + encodeURIComponent(actions.reminder_filename); ready.append(link);
+  }
+  if (actions.alert_sent) ready.append(node("span","Alert sent","badge ALLOW"));
+  if (actions.draft_body) {
+    const draft = node("details",""), copy = node("button","Copy email","action");
+    const email = [actions.draft_subject && "Subject: " + actions.draft_subject,actions.draft_body].filter(Boolean).join("\n\n");
+    draft.append(node("summary","Email draft · " + actions.gmail_draft_status.replaceAll("_"," ").toLowerCase()),
+                 node("pre",email,"draft-text"),copy);
+    copy.type = "button";
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(email); copy.textContent = "Copied"; }
+      catch (_) { copy.textContent = "Copy unavailable"; }
+    };
+    ready.append(draft);
+  }
+  if (!ready.children.length) ready.append(node("p","No actions recorded.","report-note"));
+  bottom.append(ready);
+  if (report.trace_file) bottom.append(node("p",report.trace_file.split(/[\\/]/).pop(),"report-note"));
+  card.append(heading,grid,bottom);
+  return card;
+}
+function showBills(reports) {
+  recentReports = reports;
+  const signature = JSON.stringify([showAllBills,reports]);
+  if (signature === billsSignature) return;
+  billsSignature = signature;
+  byId("empty-bills").hidden = reports.length > 0;
+  byId("count").textContent = reports.length;
+  const toggle = byId("show-all-bills");
+  toggle.hidden = reports.length <= 3;
+  toggle.textContent = showAllBills ? "Show fewer" : "Show all (" + reports.length + ")";
+  toggle.setAttribute("aria-expanded", String(showAllBills));
+  const visibleReports = showAllBills ? reports : reports.slice(0,3);
+  byId("bills").replaceChildren(...visibleReports.map(renderReport));
+}
+byId("show-all-bills").onclick = () => {
+  showAllBills = !showAllBills;
+  showBills(recentReports);
+};
+async function refresh() {
+  const version = ++refreshVersion;
+  const [run,center,reports] = await Promise.all([request("/status"),request("/controls"),request("/reports")]);
+  if (version !== refreshVersion) return;
+  paused = center.paused;
+  controls(busy);
+  if (run.run_id && run.run_id !== runId) watch(run.run_id,run.active);
+  for (const period of ["monthly","annual"]) {
+    byId(period).textContent = Object.entries(run.burn).map(([currency,totals]) => money(totals[period],currency)).join("\n") || "—";
+  }
+  if (!rulesDirty) {
+    for (const [key,value] of Object.entries(center.rules)) rulesForm.elements[key].value = value;
+  }
+  byId("savings").textContent = Object.entries(center.savings).map(([currency,amount]) => money(amount,currency)).join("\n") || "—";
+  showBills(reports);
+  const pending = center.pending.filter(item => !hiddenApprovals.has(item.id));
+  const signature = JSON.stringify(pending);
+  if (signature !== approvalsSignature) {
+    approvalsSignature = signature;
+    byId("empty-approvals").hidden = pending.length > 0;
+    byId("approvals").replaceChildren(...pending.map(approvalRow));
+  }
+}
+status("Watching incoming_bills for new bills.");
+refresh().catch(error => status(error.message));
+setInterval(() => refresh().catch(() => {}),1500);
 </script>
 </body>
 </html>

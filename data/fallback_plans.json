@@ -1,38 +1,110 @@
 {
-  "note": "Offline/rate-limit fallback competitor rates for judge sandbox runs when KEENABLE_API_KEY is unset or throttled.",
+  "note": "Reference prices checked November 2026. Availability, billing terms, taxes, and service tiers vary by market. Prices are not live quotes.",
   "categories": {
     "broadband": [
       {
-        "provider": "FiberLite 100Mbps",
-        "plan_name": "Standard 100Mbps Unlimited",
+        "provider": "Airtel",
+        "plan_name": "Xstream Fiber 100 Mbps (India, before GST)",
         "monthly_price": 799,
         "currency": "INR",
-        "url": "https://example.com/plans/fiberlite-100"
+        "url": "https://www.airtel.in/plans/broadband/799-fiber"
       },
       {
-        "provider": "SpeedNet Home",
-        "plan_name": "Value 150Mbps",
+        "provider": "JioFiber",
+        "plan_name": "Postpaid 100 Mbps (Delhi, before GST)",
         "monthly_price": 899,
         "currency": "INR",
-        "url": "https://example.com/plans/speednet-150"
+        "url": "https://www.jio.com/fiber/en-in/broadband-plans/delhi/"
+      },
+      {
+        "provider": "Xfinity",
+        "plan_name": "NOW Internet 100 Mbps (US)",
+        "monthly_price": 30,
+        "currency": "USD",
+        "url": "https://www.xfinity.com/now/internet"
+      },
+      {
+        "provider": "simyo",
+        "plan_name": "Fiber 500 Mbps (Spain)",
+        "monthly_price": 25.99,
+        "currency": "EUR",
+        "url": "https://www.simyo.es/tarifas/fibra.html"
       }
     ],
     "mobile": [
       {
-        "provider": "TeleSave Prepaid",
-        "plan_name": "Monthly 2GB/Day Unlimited",
-        "monthly_price": 299,
+        "provider": "Jio",
+        "plan_name": "Prepaid 1.5 GB/day (India, calendar month)",
+        "monthly_price": 319,
         "currency": "INR",
-        "url": "https://example.com/plans/telesave-299"
+        "url": "https://www.jio.com/selfcare/plans/mobility/"
+      },
+      {
+        "provider": "Mint Mobile",
+        "plan_name": "6 GB (US, 12 months prepaid)",
+        "monthly_price": 15,
+        "currency": "USD",
+        "url": "https://www.mintmobile.com/plans-2/"
+      },
+      {
+        "provider": "simyo",
+        "plan_name": "50 GB + 120 min (Spain)",
+        "monthly_price": 6,
+        "currency": "EUR",
+        "url": "https://www.simyo.es/tarifas/contrato.html"
       }
     ],
     "streaming": [
       {
-        "provider": "StreamBasic Annual",
-        "plan_name": "Annual Saver Tier",
-        "monthly_price": 199,
+        "provider": "JioHotstar",
+        "plan_name": "Mobile (India)",
+        "monthly_price": 79,
         "currency": "INR",
-        "url": "https://example.com/plans/streambasic-annual"
+        "url": "https://www.jiostar.com/news/jiohotstar-introduces-monthly-plans-across-tiers-giving-viewers-more-choice-in-how-they-watch-their-favourite-entertainment/"
+      },
+      {
+        "provider": "Peacock",
+        "plan_name": "Select (US)",
+        "monthly_price": 8.99,
+        "currency": "USD",
+        "url": "https://www.peacocktv.com/help/article/price-increase/"
+      },
+      {
+        "provider": "Disney+",
+        "plan_name": "Standard with Ads (Spain)",
+        "monthly_price": 6.99,
+        "currency": "EUR",
+        "url": "https://www.disneyplus.com/es-es"
+      }
+    ],
+    "cloud storage": [
+      {
+        "provider": "Apple iCloud+",
+        "plan_name": "200 GB (India)",
+        "monthly_price": 219,
+        "currency": "INR",
+        "url": "https://support.apple.com/en-in/108047"
+      },
+      {
+        "provider": "Apple iCloud+",
+        "plan_name": "2 TB (US)",
+        "monthly_price": 9.99,
+        "currency": "USD",
+        "url": "https://support.apple.com/en-us/108047"
+      },
+      {
+        "provider": "Apple iCloud+",
+        "plan_name": "200 GB (US)",
+        "monthly_price": 2.99,
+        "currency": "USD",
+        "url": "https://support.apple.com/en-us/108047"
+      },
+      {
+        "provider": "Apple iCloud+",
+        "plan_name": "200 GB (Spain)",
+        "monthly_price": 2.99,
+        "currency": "EUR",
+        "url": "https://support.apple.com/es-es/108047"
       }
     ]
   }

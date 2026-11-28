@@ -16,13 +16,14 @@ from ddgs.exceptions import DDGSException
 from dotenv import load_dotenv
 from pydantic import ValidationError
 
+from src.money import AMOUNT, parse_amount
 from src.policy import PolicyEngine
 from src.schemas import BillRecord, CompetitorPlan
 
 _LOG = logging.getLogger(__name__)
 _FALLBACK = Path(__file__).resolve().parents[1] / "data" / "fallback_plans.json"
-_CATEGORIES = {"broadband", "mobile", "streaming"}
-_MARKETS = {"INR": "India", "USD": "United States", "GBP": "United Kingdom"}
+_CATEGORIES = {"broadband", "mobile", "streaming", "cloud storage"}
+_MARKETS = {"INR": "India", "USD": "United States", "EUR": "Spain", "GBP": "United Kingdom"}
 _CURRENCY = {"INR": r"(?:\bINR\b|\bRs\.?|₹)", "USD": r"(?:\bUSD\b|US\$|\$)",
              "GBP": r"(?:\bGBP\b|£)", "EUR": r"(?:\bEUR\b|€)"}
 _MONTH = r"(?:\s*(?:/|per\s+|a\s+|for\s+(?:1\s+)?|each\s+)\s*(?:month|mo|m)\b|\s+monthly\b)"
@@ -79,8 +80,9 @@ def _ddgs(query: str) -> list[dict]:
 
 def _live_plans(rows: list[dict], currency: str, source: str) -> list[CompetitorPlan]:
     money = _CURRENCY.get(currency, rf"\b{re.escape(currency)}\b")
-    amount = r"(?P<price>\d[\d,]*(?:\.\d{1,2})?)(?![\d.,])"
+    amount = rf"(?P<price>{AMOUNT})(?![\d.,])"
     after = re.compile(rf"{money}\s*{amount}(?:\s*\+\s*(?:GST|tax))?{_MONTH}", re.I)
+    suffix = re.compile(rf"{amount}\s*{money}(?:{_MONTH}|/mes\b|\s+al\s+mes\b)", re.I)
     before = re.compile(rf"{_PREFIX_MONTH}{money}\s*{amount}", re.I)
     plans = []
     for row in rows:
@@ -97,7 +99,7 @@ def _live_plans(rows: list[dict], currency: str, source: str) -> list[Competitor
             snippet = row.get("snippet") or row.get("body") or ""
             text = f"{title} | {snippet}"
             matches = sorted(
-                [*after.finditer(text), *before.finditer(text)], key=lambda match: match.start()
+                [*after.finditer(text), *before.finditer(text), *suffix.finditer(text)], key=lambda match: match.start()
             )
             for match in matches:
                 before_price = text[max(0, match.start() - 30):match.start()]
@@ -108,7 +110,7 @@ def _live_plans(rows: list[dict], currency: str, source: str) -> list[Competitor
                     continue
                 plans.append(CompetitorPlan(
                     provider=address.hostname.removeprefix("www."), plan_name=title,
-                    monthly_price=float(match["price"].replace(",", "")),
+                    monthly_price=parse_amount(match["price"]),
                     currency=currency, url=url, source=source,
                 ))
                 break
@@ -144,7 +146,7 @@ def find_cheaper_plans(
     query = f"{category} monthly plan price {currency} {market} {datetime.now(UTC).year}"
     key = os.getenv("KEENABLE_API_KEY")
     live = _live_plans(_keenable(query, key), currency, "keenable") if key else []
-    if live:
+    if live and (_cheaper(live, vendor, current_price) or currency == "INR"):
         return _cheaper(live, vendor, current_price)
     for search in (query, f"{market} {category} plans price per month official provider"):
         live.extend(_live_plans(_ddgs(search), currency, "ddgs"))
@@ -158,8 +160,10 @@ def find_cheaper_plans(
                 live.extend(_live_plans(rows, currency, "keenable_public"))
         if not live:
             live = _live_plans(_keenable(query, None), currency, "keenable_public")
-    if live:
+    if live and currency == "INR":
         return _cheaper(live, vendor, current_price)
+    if options := _cheaper(live, vendor, current_price):
+        return options
     _LOG.warning("No monthly price found in live results; source=sandbox_fallback")
     rows = json.loads(_FALLBACK.read_text(encoding="utf-8"))["categories"].get(category, [])
     fallback = [
@@ -172,13 +176,26 @@ def find_cheaper_plans(
 def bill_category(bill: BillRecord) -> str | None:
     text = f"{bill.vendor} {bill.plan_name or ''}".casefold()
     for category, words in (
-        ("broadband", ("broadband", "fiber", "fibre")),
+        ("cloud storage", ("cloud", "storage", "backup", "dropbox", "onedrive")),
+        ("broadband", ("broadband", "fiber", "fibre", "internet")),
         ("mobile", ("mobile", "prepaid", "postpaid", "cellular")),
-        ("streaming", ("streaming", "ott", "netflix", "spotify", "entertainment", "streamplus")),
+        ("streaming", ("streaming", "hotstar", "disney+", "prime video", "ott", "netflix", "spotify", "entertainment", "streamplus")),
     ):
         if any(word in text for word in words):
             return category
     return None
+
+
+def monthly_equivalent(bill: BillRecord) -> float | None:
+    factors = {"monthly": 12, "annual": 1, "annually": 1, "yearly": 1, "quarterly": 4, "weekly": 52}
+    periods = factors.get(bill.billing_cycle.strip().casefold())
+    return float(Decimal(str(bill.amount)) * periods / 12) if periods else None
+
+
+def plan_offers(bill: BillRecord, plans: list[CompetitorPlan]) -> list[dict]:
+    monthly = monthly_equivalent(bill) or 0
+    return [{**plan.model_dump(mode="json", exclude={"currency"}),
+             "annual_savings": annual_savings(monthly, plan)} for plan in plans]
 
 
 def summarize_plans(bill: BillRecord, flags: list[str], plans: list[CompetitorPlan]) -> str:
@@ -188,7 +205,7 @@ def summarize_plans(bill: BillRecord, flags: list[str], plans: list[CompetitorPl
     for plan in plans:
         summary.append(
             f"{plan.provider} | {plan.currency} {plan.monthly_price:,.2f}/month | "
-            f"estimated annual savings {annual_savings(bill.amount, plan):,.2f} "
+            f"estimated annual savings {annual_savings(monthly_equivalent(bill) or 0, plan):,.2f} "
             f"({plan.source})\n{plan.url}"
         )
     return "\n".join(summary)

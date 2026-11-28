@@ -2,7 +2,7 @@
 
 Agentware 2026 · Track 2 · Life Admin
 
-BillGuard reads bills and renewal notices from Gmail, Telegram, or a local file. It strips known prompt injections, records bill history in SQLite, flags price hikes, duplicate charges, and trials ending soon, and looks for cheaper plans online. It can prepare a Gmail draft, create a calendar reminder, and send a notification.
+BillGuard reads bills and renewal notices from Gmail, Telegram, or a local file. It strips known prompt injections, records bill history in SQLite, flags price hikes, duplicate charges, and trials ending soon, and looks for cheaper plans online. It can prepare a dispute draft for approval, create a calendar reminder, and send a notification.
 
 The dashboard shows live steps, policy decisions, monthly and annual spend, and estimated Gemini cost. Payments and automatic email sends are blocked in code.
 
@@ -30,7 +30,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m uvicorn src.monitor:app --host 127.0.0.1 --port 8000
 ~~~
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000) and drop **samplebroadbandbill.pdf** onto **Test Bill PDF**. Dashboard PDF tests use a temporary ledger, so test bills stay out of live spending totals.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) and drop **samplebroadbandbill.pdf** onto **Test Bill PDF**. Dashboard uploads use a separate SQLite history, so they stay visible without counting toward live spending totals.
 
 ## Sandbox mode with zero keys
 
@@ -90,7 +90,13 @@ Renewal Date: 2026-12-15
 
 Use a dedicated Gmail inbox with 2-Step Verification and a [Google App Password](https://support.google.com/accounts/answer/185833). Set <code>IMAP_HOST=imap.gmail.com</code>, <code>IMAP_USER</code>, and <code>IMAP_APP_PASSWORD</code>, then click **Run Gmail Watchdog Now**. BillGuard reads unread messages without marking them read and skips Message-IDs already in the ledger.
 
-To enable Gmail drafts for specific vendors, set <code>BILLGUARD_VENDOR_CONTACTS</code> to a JSON object mapping vendor names to approved support addresses. Drafts go to <code>[Gmail]/Drafts</code>. Set <code>KEENABLE_API_KEY</code> to use authenticated live search. Without a key, BillGuard tries DDGS and public Keenable search before using the bundled data.
+Set <code>BILLGUARD_VENDOR_CONTACTS</code> to a JSON object mapping known vendors to approved support addresses. Drafts wait in **Pending Approvals**. Approving a draft exports a ready-to-review <code>.eml</code> in <code>drafts/</code>. Set <code>KEENABLE_API_KEY</code> to use authenticated live search. Without a key, BillGuard tries DDGS and public Keenable search before using the bundled data.
+
+## Hands-free intake and approvals
+
+With Uvicorn running, copy a bill into <code>incoming_bills/</code>. The watcher checks the folder about every 15 seconds, processes supported PDFs, EMLs, and images, and moves successful bills into <code>incoming_bills/processed/</code>. Images and scanned PDFs need a Gemini key. A configured Gmail inbox is also checked when the watcher is idle.
+
+Open **Budget Rules** to adjust the INR monthly spending cap, hike percentage, trial window, and minimum annual savings. **Pending Approvals** holds dispute drafts, unknown-vendor bills, and proposals for review. Rejecting an item leaves an audit event. The **Kill Switch** stops the active worker and pauses automatic intake until you select **Resume watcher**.
 
 ## Estimated run cost
 

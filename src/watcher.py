@@ -16,11 +16,20 @@ from pypdf import PdfReader
 
 from src.policy import MAX_EMAILS_PER_RUN, PolicyEngine
 from src.schemas import RawEmail
+from src.upload import BILL_TYPES, IMAGE_TYPES, check_upload
 
 
 def _pdf_text(content: bytes) -> str:
     reader = PdfReader(BytesIO(content))
-    return "\n".join(page.extract_text() or "" for page in reader.pages)
+    return _pdf_content(reader)[0]
+
+
+def _pdf_content(reader: PdfReader) -> tuple[str, bool]:
+    text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    if len("".join(text.split())) >= 40:
+        return text, False
+    has_content = any(page.get_contents() is not None for page in reader.pages)
+    return text, has_content
 
 
 def _parse_email(content: bytes) -> RawEmail:
@@ -47,17 +56,24 @@ def _file_id(content: bytes) -> str:
 
 
 def load_local_file(path: str | Path) -> RawEmail:
-    """Read an EML, PDF, or UTF-8 text fixture through the offline entry point."""
+    """Read bill text or mark an image or scanned PDF for vision."""
     path = Path(path)
     suffix = path.suffix.lower()
-    if suffix not in {".eml", ".pdf", ".txt"}:
-        raise ValueError("Bill files must use .eml, .pdf, or .txt")
+    if suffix not in BILL_TYPES:
+        raise ValueError("Supported bill files: PDF, EML, TXT, JPEG, PNG, and WebP")
     PolicyEngine().check_action("load_local_file")
     content = path.read_bytes()
     if suffix == ".eml":
         return _parse_email(content)
-    body = _pdf_text(content) if suffix == ".pdf" else content.decode("utf-8-sig")
-    return RawEmail(message_id=_file_id(content), sender="", subject=path.name, body=body)
+    if suffix == ".pdf":
+        body, scan = _pdf_content(PdfReader(BytesIO(content)))
+    elif suffix in IMAGE_TYPES:
+        check_upload(path)
+        body, scan = "", True
+    else:
+        body, scan = content.decode("utf-8-sig"), False
+    return RawEmail(message_id=_file_id(content), sender="", subject=path.name,
+                    body=body, vision_path=path if scan else None)
 
 
 def _require_ok(status: str, operation: str) -> None:

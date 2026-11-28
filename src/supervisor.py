@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from src.audit import Trace, last_event
+from src.audit import Trace, last_event, read_events
 
 _POLL_INTERVAL = 0.025
 _PACKAGE_ROOT = Path(__file__).resolve().parents[1]
@@ -41,40 +41,51 @@ class RunSupervisor:
         reminders: Path = Path("reminders"), kill_flag: Path = Path("kill.flag"),
     ) -> None:
         self.db = db
+        self.upload_db = db.with_name(f"{db.stem}-uploads.db")
         self.traces = traces
         self.reminders = reminders
         self.kill_flag = kill_flag
         self.current: Run | None = None
+        self.visible: Run | None = None
+        self.automation_paused = False
 
     def start(
         self, path: Path | None = None, *, offline_extraction: bool = False,
         local_actions_only: bool = False, temporary: TemporaryDirectory | None = None,
         isolated_db: bool = True, telegram_file_id: str | None = None, notify_webhook: bool = True,
+        background_poll: bool = False,
     ) -> Run:
         if self.current is not None and self.current.active:
             raise RuntimeError("A watchdog run is already active")
         run = Run(Trace(self.traces))
         worker_args = {
             "path": str(path.resolve()) if path else None,
-            "db": str((Path(temporary.name) / "test.db" if temporary and isolated_db else self.db).resolve()),
+            "db": str((self.upload_db if temporary and isolated_db else self.db).resolve()),
             "trace_dir": str(self.traces.resolve()), "reminder_dir": str(self.reminders.resolve()),
             "kill_flag": str(self.kill_flag.resolve()), "run_id": run.trace.run_id,
             "offline_extraction": offline_extraction, "local_actions_only": local_actions_only,
             "telegram_file_id": telegram_file_id, "notify_webhook": notify_webhook,
         }
-        run.task = asyncio.create_task(self._run(run, worker_args, temporary))
+        run.task = asyncio.create_task(self._run(run, worker_args, temporary, background_poll))
         self.current = run
+        if not background_poll:
+            self.visible = run
         return run
 
-    async def stop_current(self) -> str | None:
+    async def stop_current(self, *, pause: bool = False) -> str | None:
+        if pause:
+            self.automation_paused = True
         run = self.current
         if run is None or not run.active:
             return None
         await run.kill()
         return run.trace.run_id if run.task.result() == 130 else None
 
-    async def _run(self, run: Run, arguments: dict, temporary: TemporaryDirectory | None) -> int:
+    async def _run(
+        self, run: Run, arguments: dict, temporary: TemporaryDirectory | None, background_poll: bool,
+    ) -> int:
         process = None
+        offset = 0
         try:
             if run.stop.is_set() or self.kill_flag.exists():
                 self._log_kill(run)
@@ -90,8 +101,12 @@ class RunSupervisor:
                     await self._terminate(process)
                     self._log_kill(run)
                     return 130
+                if background_poll and self.visible is not run:
+                    offset = self._publish_if_found(run, offset)
                 await asyncio.sleep(_POLL_INTERVAL)
 
+            if background_poll and self.visible is not run:
+                self._publish_if_found(run, offset)
             status = process.returncode
             last = last_event(run.trace.path)
             if last.get("state") == "KILLED":
@@ -112,6 +127,14 @@ class RunSupervisor:
         finally:
             if temporary is not None:
                 temporary.cleanup()
+
+    def _publish_if_found(self, run: Run, offset: int) -> int:
+        while batch := read_events(run.trace.path, offset):
+            offset = batch[-1][0]
+            if any(event["state"] == "DEDUPLICATE" for _, event in batch):
+                self.visible = run
+                break
+        return offset
 
     @staticmethod
     async def _terminate(process: subprocess.Popen) -> None:
@@ -148,17 +171,17 @@ def worker_main(payload: str) -> None:
     try:
         if file_id:
             trace = Trace(args["trace_dir"], args["run_id"])
-            trace.append("INGEST", "Download Telegram PDF", policy_verdict="ALLOW")
+            trace.append("INGEST", "Download Telegram bill", policy_verdict="ALLOW")
 
             async def download() -> None:
                 async with client() as session:
                     api = TelegramAPI(os.getenv("TELEGRAM_BOT_TOKEN", "").strip(), session)
-                    await api.download_pdf(file_id, Path(path))
+                    await api.download_bill(file_id, Path(path))
 
             try:
                 asyncio.run(download())
             except (TelegramError, OSError) as error:
-                trace.append("FAILED", str(error) if isinstance(error, TelegramError) else "Could not save PDF")
+                trace.append("FAILED", str(error) if isinstance(error, TelegramError) else "Could not save Telegram file")
                 raise
         BillGuard(Ledger(db), **args).run(path)
     except Exception as error:

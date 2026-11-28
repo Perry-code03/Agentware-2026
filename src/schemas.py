@@ -1,6 +1,7 @@
 """Validated data passed between BillGuard components."""
 
 from datetime import date
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
@@ -17,6 +18,7 @@ class RawEmail(StrictRecord):
     body: str
     attachment_text: str = ""
     is_html: bool = False
+    vision_path: Path | None = None
 
 
 class BillRecord(StrictRecord):

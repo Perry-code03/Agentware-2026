@@ -6,8 +6,8 @@ from pathlib import Path
 import httpx
 
 from src.policy import PolicyEngine
+from src.upload import MAX_BILL_BYTES as MAX_PDF_BYTES, check_upload
 
-MAX_PDF_BYTES = 15 * 1024 * 1024
 _BASE = "https://api.telegram.org"
 _ACTIONS = {
     "getUpdates": "telegram_poll", "getFile": "telegram_download",
@@ -46,6 +46,9 @@ class TelegramAPI:
             raise TelegramError(f"Telegram {method} failed") from None
 
     async def download_pdf(self, file_id: str, target: Path) -> None:
+        await self.download_bill(file_id, target)
+
+    async def download_bill(self, file_id: str, target: Path) -> None:
         info = await self.call("getFile", data={"file_id": file_id})
         path = info.get("file_path", "") if isinstance(info, dict) else ""
         if not isinstance(path, str) or not re.fullmatch(r"[\w.-]+(?:/[\w.-]+)*", path, re.ASCII):
@@ -62,13 +65,14 @@ class TelegramAPI:
                     async for chunk in response.aiter_bytes():
                         size += len(chunk)
                         if size > MAX_PDF_BYTES:
-                            raise TelegramError("Telegram PDFs are limited to 15 MiB")
+                            raise TelegramError("Telegram files are limited to 15 MiB")
                         file.write(chunk)
         except httpx.HTTPError:
-            raise TelegramError("Telegram PDF download failed") from None
-        with target.open("rb") as file:
-            if not file.read(8).startswith(b"%PDF-"):
-                raise TelegramError("The Telegram attachment is not a PDF")
+            raise TelegramError("Telegram bill download failed") from None
+        try:
+            check_upload(target)
+        except ValueError as error:
+            raise TelegramError(str(error)) from None
 
 
 def client() -> httpx.AsyncClient:

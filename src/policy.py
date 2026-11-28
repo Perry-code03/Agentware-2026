@@ -23,6 +23,8 @@ _ALLOWED_ACTIONS = frozenset({
     "fetch_unread_bills_imap", "load_local_file", "extract_bill_json",
     "find_cheaper_plans", "create_ics_reminder", "send_webhook_alert",
     "telegram_poll", "telegram_download", "telegram_reply",
+    "check_bill_history", "queue_human_approval", "save_budget_rules",
+    "resolve_human_approval", "export_approval_draft", "archive_processed_bill",
 })
 
 

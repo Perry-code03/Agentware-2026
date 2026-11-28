@@ -9,8 +9,10 @@ from tempfile import TemporaryDirectory
 
 from src.audit import read_events
 from src.ledger import read_burn
+from src.reports import mark_alert_sent
 from src.supervisor import Run, RunSupervisor
-from src.telegram_api import MAX_PDF_BYTES, TelegramAPI, TelegramError, client
+from src.telegram_api import TelegramAPI, TelegramError, client
+from src.upload import BILL_TYPES, MAX_BILL_BYTES
 
 _LOG = logging.getLogger(__name__)
 
@@ -68,7 +70,7 @@ class TelegramBot:
         if text.startswith("/"):
             command = text.split(maxsplit=1)[0].partition("@")[0].lower()
             if command == "/kill":
-                stopped = await self.runner.stop_current()
+                stopped = await self.runner.stop_current(pause=True)
                 await self._reply(f"Stopped run {stopped}." if stopped else "No run is active.")
             elif command == "/status":
                 burn = await asyncio.to_thread(read_burn, self.runner.db)
@@ -76,11 +78,11 @@ class TelegramBot:
                           for code, rate in burn.items()]
                 await self._reply("\n".join(totals) or "No recurring bills recorded yet.")
             else:
-                await self._reply("Forward a PDF or paste bill text. Commands: /status and /kill.")
+                await self._reply("Forward a bill file, send a photo, or paste bill text. Commands: /status and /kill.")
             return
-        await self._queue_bill(text, message.get("document"))
+        await self._queue_bill(text, message.get("document"), message.get("photo") or [])
 
-    async def _queue_bill(self, text: str, document: dict | None) -> None:
+    async def _queue_bill(self, text: str, document: dict | None, photos: list[dict]) -> None:
         if self.delivery is not None and not self.delivery.done():
             await self._reply("A Telegram bill is already being processed. Please retry after its reply.")
             return
@@ -88,24 +90,33 @@ class TelegramBot:
             await self._reply("A watchdog run is active. Please retry when it finishes.")
             return
 
-        file_id = None
-        if document is not None:
+        file_id, suffix = None, ".txt"
+        if photos:
+            photo = next((photo for photo in reversed(photos)
+                          if (photo.get("file_size") or 0) <= MAX_BILL_BYTES and photo.get("file_id")), None)
+            if photo is None:
+                await self._reply("Photos are limited to 15 MiB.")
+                return
+            file_id, suffix = photo["file_id"], ".jpg"
+        elif document is not None:
             name = document.get("file_name") or ""
             file_id = document.get("file_id")
-            if (not file_id or
-                    (document.get("mime_type") != "application/pdf" and not name.lower().endswith(".pdf"))):
-                await self._reply("Send a PDF attachment or paste the bill as text.")
+            suffix = Path(name).suffix.lower()
+            if not suffix and document.get("mime_type") == "application/pdf":
+                suffix = ".pdf"
+            if not file_id or suffix not in BILL_TYPES:
+                await self._reply("Send a PDF, EML, text file, JPEG, PNG, WebP, or pasted bill text.")
                 return
-            if (document.get("file_size") or 0) > MAX_PDF_BYTES:
-                await self._reply("PDF attachments are limited to 15 MiB.")
+            if (document.get("file_size") or 0) > MAX_BILL_BYTES:
+                await self._reply("Attachments are limited to 15 MiB.")
                 return
         elif not text:
-            await self._reply("Send a PDF attachment or paste the bill as text.")
+            await self._reply("Send a bill file or photo, or paste the bill as text.")
             return
 
         temporary = TemporaryDirectory(prefix="billguard-telegram-")
         try:
-            path = Path(temporary.name) / ("telegram.pdf" if file_id else "telegram.txt")
+            path = Path(temporary.name) / f"telegram{suffix}"
             if not file_id:
                 path.write_text(text, encoding="utf-8")
             run = self.runner.start(path, temporary=temporary, telegram_file_id=file_id,
@@ -125,6 +136,8 @@ class TelegramBot:
                 events.extend(event for _, event in batch)
             message, reminder = _result(events, status)
             await self._reply(message)
+            if status == 0 and any(event.get("bill") for event in events):
+                await asyncio.to_thread(mark_alert_sent, self.runner.db, run.trace.run_id)
             if reminder:
                 path = Path(reminder).resolve()
                 if path.parent == self.runner.reminders.resolve() and path.suffix.lower() == ".ics":
@@ -152,7 +165,8 @@ def _result(events: list[dict], status: int) -> tuple[str, str | None]:
         parts.append(f"BillGuard could not finish. {failure}".strip())
     else:
         summary = next((event["detail"] for event in events if "pricing_sources" in event), None)
-        parts.append(summary or "This bill is already recorded.")
+        skipped = next((event["detail"] for event in events if event["state"] == "VISION_SKIPPED"), None)
+        parts.append(summary or skipped or "This bill is already recorded.")
         if summary and "\nAlerts:" not in summary:
             parts.append("No billing anomaly detected.")
         if summary and "https://" not in summary:

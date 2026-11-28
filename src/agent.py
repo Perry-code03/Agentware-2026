@@ -1,20 +1,21 @@
 """Run BillGuard's unattended pipeline from Gmail or a local bill."""
 
 import argparse
-import imaplib
 import asyncio
+import imaplib
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-from src.actions import create_ics_reminder, save_gmail_draft, send_webhook_alert, vendor_contacts
+from src.actions import vendor_contacts
 from src.audit import Trace
+from src.bill_actions import finish_bill
 from src.extraction import GeminiError, GeminiExtractor, extract_local, gemini_key
 from src.firewall import sanitize_bill_text
 from src.ledger import Ledger
-from src.policy import GMAIL_DRAFTS, MAX_EMAILS_PER_RUN, PolicyEngine, PolicyViolation
-from src.pricing import bill_category, find_cheaper_plans, summarize_plans
-from src.schemas import BillRecord, RawEmail
+from src.policy import MAX_EMAILS_PER_RUN, PolicyEngine, PolicyViolation
+from src.pricing import find_cheaper_plans
+from src.schemas import RawEmail
 from src.watcher import fetch_unread_bills_imap, load_local_file
 
 
@@ -38,6 +39,7 @@ class BillGuard:
         self.trace_dir = trace_dir
         self.requested_run_id = run_id
         self.contacts = vendor_contacts()
+        self.report_events: list[dict] = []
         self.policy = PolicyEngine(self.contacts)
         self.extractor = GeminiExtractor(self.policy, self._log_extraction_policy)
 
@@ -47,8 +49,9 @@ class BillGuard:
         self.trace = self.audit.path
 
     def _event(self, state: str, detail: str = "", **fields) -> None:
-        self.audit.append(state, detail, tokens_used=self.extractor.tokens,
-                          cost_usd=float(self.extractor.cost), **fields)
+        entry = self.audit.append(state, detail, tokens_used=self.extractor.tokens,
+                                  cost_usd=float(self.extractor.cost), **fields)
+        self.report_events.append(entry)
         print(f"{state}: {detail}" if detail else state, flush=True)
 
     def _log_extraction_policy(self, operation: str) -> None:
@@ -89,8 +92,7 @@ class BillGuard:
                 if self.ledger.is_processed(email.message_id):
                     self._event("DEDUPLICATE", "Message already recorded")
                     continue
-                self._process(email, count)
-                count += 1
+                count += self._process(email, count)
             self._check_kill()
             self._event("COMPLETE", f"{count} bill(s) processed")
             return count
@@ -105,9 +107,21 @@ class BillGuard:
             self._event("FAILED", str(error) if isinstance(error, (GeminiError, ValueError)) else type(error).__name__)
             raise
 
-    def _process(self, email: RawEmail, count: int) -> None:
+    def _process(self, email: RawEmail, count: int) -> bool:
+        self.report_events.clear()
         self._state("FIREWALL_SCAN")
         clean, warnings = sanitize_bill_text(email.body, is_html=email.is_html)
+        if email.vision_path:
+            if self.offline_extraction:
+                self._event("VISION_SKIPPED", "Gemini vision is required for this image or scanned PDF. "
+                            "Enable LLM_API_KEY or provide a text-based bill.")
+                return False
+            self._state("VISION_TRANSCRIBE")
+            transcription = self.extractor.transcribe(email.vision_path, count)
+            self._check_kill()
+            scanned, scan_warnings = sanitize_bill_text(transcription)
+            clean += "\n" + scanned
+            warnings.extend(scan_warnings)
         if email.attachment_text:
             attachment, attachment_warnings = sanitize_bill_text(email.attachment_text, is_html=False)
             clean += "\n" + attachment
@@ -123,46 +137,22 @@ class BillGuard:
         flags = self.ledger.record_bill(email, bill)
         if flags is None:
             self._event("LEDGER_ANOMALY_CHECK", "Message recorded by another run")
-            return
+            return False
+        burn = self.ledger.burn_rate()
+        if burn.get("INR", {}).get("monthly", 0) > self.ledger.preferences.rules().monthly_budget_cap:
+            flags.append("MONTHLY_BUDGET_EXCEEDED")
+        unknown = not self.local_actions_only and bill.vendor.strip().casefold() not in self.contacts
+        if unknown:
+            self.ledger.preferences.hold(self.run_id, email.message_id, bill.vendor, "unknown_vendor",
+                                         f"Review {bill.currency} {bill.amount:,.2f} from an unknown vendor")
         self._event("LEDGER_ANOMALY_CHECK", ", ".join(flags) or "No anomalies",
                     bill={"vendor": bill.vendor, "plan": bill.plan_name, "currency": bill.currency,
                           "amount": bill.amount, "cycle": bill.billing_cycle, "flags": flags},
-                    burn=self.ledger.burn_rate())
+                    burn=burn, policy_verdict="BLOCK" if unknown else None,
+                    rule_triggered="UNKNOWN_VENDOR_REVIEW" if unknown else None)
 
-        self._state("FIND_CHEAPER_PLANS")
-        decision = self.policy.check_action("find_cheaper_plans")
-        self._event("FIND_CHEAPER_PLANS", "Price lookup", policy_verdict=decision.verdict)
-        self._check_kill()
-        category = bill_category(bill)
-        plans = (find_cheaper_plans(bill.vendor, category, bill.amount, bill.currency)
-                 if category and bill.billing_cycle.casefold() == "monthly" else [])
-        summary = summarize_plans(bill, flags, plans)
-        self._event("FIND_CHEAPER_PLANS", summary, pricing_sources=sorted(
-            {plan.source for plan in plans if plan.source}
-        ))
-
-        self._state("POLICY_CHECK")
-        reminder = self._authorize("create_ics_reminder")
-        draft = alert = False
-        if not self.local_actions_only:
-            if flags or plans:
-                draft = self._authorize("save_gmail_draft", vendor=bill.vendor, mailbox=GMAIL_DRAFTS)
-            alert = self.notify_webhook and self._authorize("send_webhook_alert")
-        self._state("EXECUTE_ACTIONS")
-        if reminder:
-            file = create_ics_reminder(bill, directory=self.reminder_dir)
-            if file:
-                self._event("EXECUTE_ACTIONS", f"Reminder written to {file}", reminder_path=str(file.resolve()))
-        self._check_kill()
-        if draft and self._try_delivery(
-            save_gmail_draft, self.contacts[bill.vendor.strip().casefold()],
-            "Request to review my subscription", self._draft_body(bill, flags), vendor=bill.vendor,
-        ):
-            self._event("EXECUTE_ACTIONS", "Gmail draft saved")
-        self._check_kill()
-        if alert and self._try_delivery(send_webhook_alert, summary):
-            self._event("EXECUTE_ACTIONS", "Phone alert sent")
-        self._check_kill()
+        finish_bill(self, bill, flags, email.message_id, count, find_cheaper_plans)
+        return True
 
     def _try_delivery(self, deliver, *args, **kwargs) -> bool:
         try:
@@ -172,18 +162,12 @@ class BillGuard:
                         error_type=type(error).__name__)
             return False
 
-    @staticmethod
-    def _draft_body(bill: BillRecord, flags: list[str]) -> str:
-        reason = "Please review the charges and explain any changes." if flags else ""
-        return (f"Hello,\n\nMy {bill.billing_cycle} bill is {bill.currency} {bill.amount:,.2f}. "
-                f"{reason} Could you share any lower-cost plans I qualify for?\n\nThank you.\n")
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run one BillGuard watch cycle.")
     files = parser.add_mutually_exclusive_group()
     files.add_argument("--eml-file", type=Path)
     files.add_argument("--pdf-file", type=Path)
+    files.add_argument("--bill-file", type=Path)
     parser.add_argument("--no-llm-fallback", action="store_true", help="Extract locally without Gemini.")
     parser.add_argument("--local-actions-only", action="store_true", help="Write reminders only.")
     parser.add_argument("--db", type=Path, default=Path("billguard.db"))
@@ -194,7 +178,7 @@ def main() -> None:
         from src.supervisor import RunSupervisor
 
         run = RunSupervisor(db=args.db).start(
-            args.eml_file or args.pdf_file, offline_extraction=args.no_llm_fallback,
+            args.eml_file or args.pdf_file or args.bill_file, offline_extraction=args.no_llm_fallback,
             local_actions_only=args.local_actions_only,
         )
         return await run.task
