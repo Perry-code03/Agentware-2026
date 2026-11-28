@@ -1,0 +1,97 @@
+# BillGuard
+
+Agentware 2026 · Track 2 · Life Admin
+
+BillGuard reads bills and renewal notices from Gmail, Telegram, or a local file. It strips known prompt injections, records bill history in SQLite, flags price hikes, duplicate charges, and trials ending soon, and looks for cheaper plans online. It can prepare a Gmail draft, create a calendar reminder, and send a notification.
+
+The dashboard shows live steps, policy decisions, monthly and annual spend, and estimated Gemini cost. Payments and automatic email sends are blocked in code.
+
+## Start in under 10 minutes
+
+Install Git and Python **3.12**, then clone the project.
+
+### Windows PowerShell
+
+~~~powershell
+git clone https://github.com/Perry-code03/Agentware-2026.git
+cd Agentware-2026
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn src.monitor:app --host 127.0.0.1 --port 8000
+~~~
+
+### macOS or Linux
+
+~~~bash
+git clone https://github.com/Perry-code03/Agentware-2026.git
+cd Agentware-2026
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m uvicorn src.monitor:app --host 127.0.0.1 --port 8000
+~~~
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) and drop **samplebroadbandbill.pdf** onto **Test Bill PDF**. Dashboard PDF tests use a temporary ledger, so test bills stay out of live spending totals.
+
+## Sandbox mode with zero keys
+
+Leave <code>.env</code> absent or leave credentials blank. BillGuard uses the local parser, attempts keyless online search when available, and falls back to the bundled prices offline. The trace labels those entries <code>sandbox_fallback</code>.
+
+To run from the terminal, use your virtual environment's Python in place of <code>python</code> if needed.
+
+~~~bash
+python -m src.agent --pdf-file samplebroadbandbill.pdf --no-llm-fallback --local-actions-only
+python -m pytest
+~~~
+
+Calendar reminders go to <code>reminders/</code>. Run traces go to <code>traces/</code>. Replay a trace by substituting its actual filename in this command.
+
+~~~bash
+python -m src.audit replay traces/run_YYYYMMDD_HHMMSS_id.jsonl
+~~~
+
+## Live setup
+
+Copy <code>.env.example</code> to <code>.env</code> using <code>Copy-Item .env.example .env</code> on Windows or <code>cp .env.example .env</code> on macOS/Linux. Keep <code>.env</code> local. Restart Uvicorn after editing it.
+
+### Gemini 3.5 Flash-Lite
+
+Create an API key in [Google AI Studio](https://aistudio.google.com/api-keys), then put it in <code>LLM_API_KEY</code> and set <code>LLM_MODEL=gemini-3.5-flash-lite</code>.
+
+With a key configured, Gemini receives the sanitized invoice text. Leave the key blank to keep extraction local.
+
+### Telegram
+
+1. Create a dedicated bot with [@BotFather](https://t.me/BotFather) and put its token in <code>TELEGRAM_BOT_TOKEN</code> in <code>.env</code>.
+2. Open a private chat with the bot and send <code>/start</code>. Before starting BillGuard, run this command with your virtual environment's Python. It prints private chat IDs from the bot's pending messages.
+
+   ~~~bash
+   python -c "import os,httpx; from dotenv import load_dotenv; load_dotenv('.env'); t=os.environ['TELEGRAM_BOT_TOKEN']; r=httpx.post('https://api.telegram.org/bot'+t+'/getUpdates',json={'allowed_updates':['message']},timeout=10); print([m['chat']['id'] for u in r.json().get('result',[]) if (m:=u.get('message')) and m['chat']['type']=='private'])"
+   ~~~
+
+3. Set <code>TELEGRAM_CHAT_ID</code> to your numeric ID and start the dashboard. Use one BillGuard server per bot token. Telegram polling runs while that server is up. If this bot already uses a webhook, remove it before enabling polling. [Telegram Bot API](https://core.telegram.org/bots/api#getupdates)
+
+Forward a PDF **as a file** (up to 15 MiB) or paste bill text. BillGuard stores live Telegram bills in the same ledger as Gmail bills and replies with anomalies, plan links, security warnings, and any calendar reminder.
+
+- <code>/status</code> shows monthly and annual totals per currency.
+- <code>/kill</code> stops the active run, including one started in the dashboard.
+- While another run is active, the bot asks you to retry after it finishes.
+
+For local extraction, pasted text works best with labeled fields and ISO dates.
+
+~~~text
+Vendor: Example Fiber
+Plan Name: Home Broadband
+Billing Cycle: Monthly
+Total Due: INR 599.00
+Renewal Date: 2026-12-15
+~~~
+
+### Gmail and pricing
+
+Use a dedicated Gmail inbox with 2-Step Verification and a [Google App Password](https://support.google.com/accounts/answer/185833). Set <code>IMAP_HOST=imap.gmail.com</code>, <code>IMAP_USER</code>, and <code>IMAP_APP_PASSWORD</code>, then click **Run Gmail Watchdog Now**. BillGuard reads unread messages without marking them read and skips Message-IDs already in the ledger.
+
+To enable Gmail drafts for specific vendors, set <code>BILLGUARD_VENDOR_CONTACTS</code> to a JSON object mapping vendor names to approved support addresses. Drafts go to <code>[Gmail]/Drafts</code>. Set <code>KEENABLE_API_KEY</code> to use authenticated live search. Without a key, BillGuard tries DDGS and public Keenable search before using the bundled data.
+
+## Estimated run cost
+
+Local extraction costs **$0 in LLM usage**. Eligible Gemini free-tier usage is free within Google's quotas. For paid Gemini 3.5 Flash-Lite, 600 input and 150 output tokens would cost about **$0.00056 per bill**, or **$0.00555 for ten**. The dashboard estimates cost from token usage at standard paid rates, with a code-enforced **$0.25 LLM cap** and **10-email limit** per run. Authenticated search charges depend on your search account and are separate. [Google Gemini API pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite)

@@ -3,6 +3,7 @@
 import json
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import httpx
@@ -157,6 +158,7 @@ def test_discord_disables_mentions(monkeypatch):
 
 def test_gemini_counts_usage_and_halts_before_over_budget_generation(monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "fixture")
+    monkeypatch.setattr(extraction, "_FLASH_END", date.max)
     post = MagicMock(side_effect=[
         {"totalTokens": 100},
         {"usageMetadata": {"promptTokenCount": 100, "candidatesTokenCount": 50, "totalTokenCount": 150},
@@ -190,3 +192,22 @@ def test_live_parser_recognizes_month_abbreviation():
     rows = [{"title": "Fiber", "href": "https://provider.example", "body": "INR 499 /m + GST"}]
     plan, = pricing._live_plans(rows, "INR", "ddgs")
     assert plan.monthly_price == 499
+
+
+def test_ott_trial_trap_pdf_uses_local_extraction_with_blank_key(tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "  ")
+    monkeypatch.setattr(agent, "find_cheaper_plans", lambda *args: [])
+    watcher = agent.BillGuard(
+        Ledger(tmp_path / "history.db"), local_actions_only=True,
+        trace_dir=tmp_path / "traces", reminder_dir=tmp_path / "reminders",
+    )
+    sample = Path(__file__).with_name("fixtures") / "test_ott_trial_trap_bill.pdf"
+    assert watcher.run(sample) == 1
+    events = [json.loads(line) for line in watcher.trace.read_text(encoding="utf-8").splitlines()]
+    bill = next(event["bill"] for event in events if "bill" in event)
+    assert (bill["vendor"], bill["amount"], bill["currency"]) == ("StreamPlus Entertainment", 649, "INR")
+    assert any(event["policy_verdict"] == "REDACTED" for event in events)
+    assert events[-1]["state"] == "COMPLETE" and events[-1]["tokens_used"] == 0
+    reminder, = watcher.reminder_dir.glob("*.ics")
+    text = reminder.read_text(encoding="utf-8")
+    assert "DTSTART;VALUE=DATE:20261201" in text and "trial ends" in text

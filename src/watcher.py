@@ -3,6 +3,7 @@
 import imaplib
 import os
 import ssl
+from collections.abc import Callable
 from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
@@ -64,28 +65,45 @@ def _require_ok(status: str, operation: str) -> None:
         raise RuntimeError(f"IMAP {operation} failed")
 
 
-def fetch_unread_bills_imap() -> list[RawEmail]:
+def fetch_unread_bills_imap(
+    *, is_processed: Callable[[str], bool] | None = None
+) -> list[RawEmail]:
     """Fetch up to the run limit from Gmail without marking messages as read."""
     PolicyEngine().check_action("fetch_unread_bills_imap")
     load_dotenv()
     host = os.getenv("IMAP_HOST")
+    port = int(os.getenv("IMAP_PORT", "993"))
     user = os.getenv("IMAP_USER")
     password = os.getenv("IMAP_APP_PASSWORD")
     if not host or not user or not password:
         raise RuntimeError("Set IMAP_HOST, IMAP_USER, and IMAP_APP_PASSWORD before fetching bills")
 
     bills = []
-    with imaplib.IMAP4_SSL(host, ssl_context=ssl.create_default_context(), timeout=30) as connection:
+    with imaplib.IMAP4_SSL(host, port=port, ssl_context=ssl.create_default_context(), timeout=30) as connection:
         connection.login(user, password)
         status, _ = connection.select("INBOX", readonly=True)
         _require_ok(status, "select")
         status, results = connection.uid("SEARCH", None, "UNSEEN")
         _require_ok(status, "search")
-        for uid in results[0].split()[:MAX_EMAILS_PER_RUN]:
-            status, parts = connection.uid("FETCH", uid, "(BODY.PEEK[])")
-            _require_ok(status, "fetch")
-            content = next((part[1] for part in parts if isinstance(part, tuple)), None)
-            if not isinstance(content, bytes):
-                raise RuntimeError("IMAP fetch returned no email body")
-            bills.append(_parse_email(content))
+        for uid in (results[0] or b"").split():
+            if is_processed:
+                header = _fetch_bytes(connection, uid, "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
+                message_id = str(BytesParser(policy=policy.default).parsebytes(header).get("Message-ID", "")).strip()
+                if message_id and is_processed(message_id):
+                    continue
+            bill = _parse_email(_fetch_bytes(connection, uid, "(BODY.PEEK[])"))
+            if is_processed and is_processed(bill.message_id):
+                continue
+            bills.append(bill)
+            if len(bills) == MAX_EMAILS_PER_RUN:
+                break
     return bills
+
+
+def _fetch_bytes(connection: imaplib.IMAP4_SSL, uid: bytes, parts_query: str) -> bytes:
+    status, parts = connection.uid("FETCH", uid, parts_query)
+    _require_ok(status, "fetch")
+    content = next((part[1] for part in parts if isinstance(part, tuple)), None)
+    if not isinstance(content, bytes):
+        raise RuntimeError("IMAP fetch returned no email data")
+    return content

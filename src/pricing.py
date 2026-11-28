@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 from pydantic import ValidationError
 
 from src.policy import PolicyEngine
-from src.schemas import CompetitorPlan
+from src.schemas import BillRecord, CompetitorPlan
 
 _LOG = logging.getLogger(__name__)
 _FALLBACK = Path(__file__).resolve().parents[1] / "data" / "fallback_plans.json"
@@ -167,3 +167,28 @@ def find_cheaper_plans(
         for row in rows if row["currency"] == currency
     ]
     return _cheaper(fallback, vendor, current_price)
+
+
+def bill_category(bill: BillRecord) -> str | None:
+    text = f"{bill.vendor} {bill.plan_name or ''}".casefold()
+    for category, words in (
+        ("broadband", ("broadband", "fiber", "fibre")),
+        ("mobile", ("mobile", "prepaid", "postpaid", "cellular")),
+        ("streaming", ("streaming", "ott", "netflix", "spotify", "entertainment", "streamplus")),
+    ):
+        if any(word in text for word in words):
+            return category
+    return None
+
+
+def summarize_plans(bill: BillRecord, flags: list[str], plans: list[CompetitorPlan]) -> str:
+    summary = [f"{bill.vendor} | {bill.currency} {bill.amount:,.2f} | {bill.billing_cycle}"]
+    if flags:
+        summary.append(f"Alerts: {', '.join(flags)}")
+    for plan in plans:
+        summary.append(
+            f"{plan.provider} | {plan.currency} {plan.monthly_price:,.2f}/month | "
+            f"estimated annual savings {annual_savings(bill.amount, plan):,.2f} "
+            f"({plan.source})\n{plan.url}"
+        )
+    return "\n".join(summary)

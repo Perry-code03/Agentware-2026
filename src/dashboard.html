@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BillGuard Watchdog</title>
+<style>
+:root{color-scheme:light;--ink:#152548;--muted:#5b6c86;--line:#dce5f3;--paper:#f3f6fc;--blue:#3058dd;--red:#aa1c37;--radius:18px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.55}
+button:focus-visible{outline:3px solid #e19515;outline-offset:4px}
+.frame{max-width:1200px;margin:auto;padding:0 28px}
+header{background:#13254a;color:#f3f7ff;border-bottom:1px solid #2d4470}
+.top{display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:106px}
+h1,h2,p{margin:0}h1{font-size:clamp(27px,5vw,38px);letter-spacing:-.04em;line-height:1.15}
+h2{font-size:18px;letter-spacing:-.02em}
+header p{margin-top:4px;color:#c8d7f5;font-size:13px}
+main{padding-top:24px!important;padding-bottom:36px!important}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.panel,.metric,.control{border:1px solid var(--line);border-radius:var(--radius);background:#fff}
+.control{min-height:108px;padding:20px;display:flex;align-items:center;gap:16px;text-align:left;color:var(--ink)}
+.control:hover:not(:disabled),.control.dragging{border-color:var(--blue);background:#f2f5ff}
+.control strong,.control span{display:block}.control strong{font-size:16px}.control .hint{margin-top:2px;color:var(--muted);font-size:13px}
+.control .icon{color:var(--blue);background:#ebf0ff;border-radius:13px;font-size:24px;min-width:44px;text-align:center;padding:4px}
+#upload{border-style:dashed}
+#kill{padding:11px 16px;color:white;background:#c92345;border:1px solid #f56b85;border-radius:10px;font-weight:800;letter-spacing:.05em;white-space:nowrap}
+#kill:hover:not(:disabled){background:#aa1c37}
+#status{min-height:23px;margin:11px 2px 15px;color:var(--muted)}
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.metric{padding:15px 17px;min-height:88px}.metric span{display:block;color:var(--muted);font-size:12px;font-weight:650}
+.metric strong{display:block;margin-top:6px;line-height:1.35;white-space:pre-line;overflow-wrap:anywhere;font-size:clamp(16px,2vw,22px);font-variant-numeric:tabular-nums}
+.activity{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+.panel{min-width:0}.panel-head{border-bottom:1px solid var(--line);padding:16px 20px}
+.list{list-style:none;margin:0;padding:0;max-height:540px;overflow:auto}
+.list li{padding:14px 20px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.list li:last-child{border-bottom:0}
+.empty{padding:23px 20px;color:var(--muted)}
+.event-top{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.step{font-size:14px}.when{font-size:12px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+.detail{white-space:pre-wrap;color:var(--muted);margin-top:5px;font-size:13px}
+.badge{border-radius:6px;padding:2px 6px;font-size:11px;font-weight:800}
+.ALLOW{background:#daf6e8;color:#12633e}.DRAFT_ONLY{background:#e1eaff;color:#224597}
+.BLOCK,.KILLED{background:#fde3e8;color:#941630}.REDACTED{background:#fff0ca;color:#774404}
+.bill-title{font-weight:750}.bill-plan{font-size:13px;color:var(--muted);margin-top:4px}
+.bill-flags{font-size:13px;color:#9a411d;margin-top:5px}
+@media (max-width:800px){.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.activity{grid-template-columns:1fr}}
+@media (max-width:520px){.frame{padding-inline:14px}.controls{grid-template-columns:1fr}.metric{padding:12px}.top{min-height:90px}#kill{padding:8px;font-size:12px}}
+</style>
+</head>
+<body>
+<header><div class="frame top">
+  <div><h1>BillGuard</h1><p>Bill and renewal watchdog</p></div>
+  <button id="kill" type="button" disabled>KILL SWITCH</button>
+</div></header>
+<main class="frame">
+  <section class="controls" aria-label="Start a watchdog run">
+    <button id="gmail" class="control" type="button"><span class="icon" aria-hidden="true">↻</span><span><strong>Run Gmail Watchdog Now</strong><span class="hint">Scan unread bills in your configured inbox.</span></span></button>
+    <button id="upload" class="control" type="button"><span class="icon" aria-hidden="true">↑</span><span><strong>Test Bill PDF</strong><span class="hint">Drop a PDF here or choose a file. Up to 15 MiB.</span></span></button>
+    <input id="file" type="file" accept=".pdf,application/pdf" hidden>
+  </section>
+  <p id="status" role="status">Loading dashboard…</p>
+  <section class="metrics" aria-label="Watchdog metrics">
+    <div class="metric"><span>Bills detected</span><strong id="count">0</strong></div>
+    <div class="metric"><span>Monthly burn</span><strong id="monthly">—</strong></div>
+    <div class="metric"><span>Annual burn</span><strong id="annual">—</strong></div>
+    <div class="metric"><span>LLM tokens</span><strong id="tokens">0</strong></div>
+    <div class="metric"><span>Estimated LLM cost</span><strong id="cost">$0.000000</strong></div>
+  </section>
+  <section class="activity" aria-label="Run results">
+    <div class="panel">
+      <div class="panel-head"><h2>Execution stream</h2></div>
+      <p id="empty-log" class="empty">Run events will appear here.</p>
+      <ol id="log" class="list" aria-label="Run events"></ol>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Detected bills</h2></div>
+      <p id="empty-bills" class="empty">Bills processed in this run will appear here.</p>
+      <ul id="bills" class="list"></ul>
+    </div>
+  </section>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const badges = new Set(["ALLOW","DRAFT_ONLY","BLOCK","REDACTED","KILLED"]);
+let stream, busy = false, latestState, detected = 0, homeBurn = {};
+const money = (value, currency) => new Intl.NumberFormat(undefined,{style:"currency",currency}).format(value);
+function node(tag, text, css) {
+  const item = document.createElement(tag);
+  item.textContent = text;
+  if (css) item.className = css;
+  return item;
+}
+function status(text) { byId("status").textContent = text; }
+function controls(active) {
+  busy = active;
+  byId("gmail").disabled = byId("upload").disabled = active;
+  byId("kill").disabled = !active;
+}
+function burn(values) {
+  for (const period of ["monthly","annual"]) {
+    byId(period).textContent = Object.entries(values).map(([currency, totals]) => money(totals[period],currency)).join("\n") || "—";
+  }
+}
+function render(event) {
+  if (["COMPLETE","FAILED","KILLED"].includes(event.state)) latestState = event.state;
+  byId("tokens").textContent = Number(event.tokens_used).toLocaleString();
+  byId("cost").textContent = "$" + Number(event.cost_usd).toFixed(6);
+  const row = node("li",""), top = node("div","","event-top");
+  top.append(node("strong",event.state.replaceAll("_"," "),"step"));
+  if (badges.has(event.policy_verdict)) top.append(node("span",event.policy_verdict,"badge " + event.policy_verdict));
+  top.append(node("time",new Date(event.utc_ts).toLocaleTimeString(),"when"));
+  row.append(top);
+  const detail = [event.detail,event.rule_triggered,...(event.security_warnings || [])].filter(Boolean).join("\n");
+  if (detail) row.append(node("p",detail,"detail"));
+  const log = byId("log");
+  byId("empty-log").hidden = true;
+  log.append(row);
+  log.scrollTop = log.scrollHeight;
+  if (event.bill) {
+    const bill = event.bill, item = node("li","");
+    item.append(node("div",bill.vendor,"bill-title"));
+    item.append(node("div",[bill.plan,money(bill.amount,bill.currency),bill.cycle].filter(Boolean).join(" · "),"bill-plan"));
+    if (bill.flags.length) item.append(node("div",bill.flags.join(", ").replaceAll("_"," "),"bill-flags"));
+    byId("empty-bills").hidden = true;
+    byId("bills").prepend(item);
+    byId("count").textContent = ++detected;
+  }
+  if (event.burn) burn(event.burn);
+}
+function watch(id, active) {
+  if (stream) stream.close();
+  byId("log").replaceChildren(); byId("bills").replaceChildren();
+  byId("empty-log").hidden = byId("empty-bills").hidden = false;
+  byId("count").textContent = byId("tokens").textContent = "0";
+  byId("cost").textContent = "$0.000000";
+  burn(homeBurn);
+  detected = 0; latestState = "";
+  controls(active);
+  status(active ? "Watchdog running…" : "Loading the last run…");
+  stream = new EventSource("/events?run_id=" + encodeURIComponent(id));
+  stream.onmessage = event => render(JSON.parse(event.data));
+  stream.addEventListener("done", event => {
+    stream.close(); controls(false);
+    const code = JSON.parse(event.data).exit_code;
+    status(code === 130 ? "Run stopped." : !code && latestState === "COMPLETE" ? "Run complete." : "Run failed. Check the stream for details.");
+  });
+  stream.onerror = () => status("Live stream interrupted. Reconnecting…");
+}
+async function request(url, options) {
+  const response = await fetch(url, options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || "Request failed");
+  return data;
+}
+async function start(file) {
+  if (busy) return;
+  controls(true); byId("kill").disabled = true;
+  status(file ? "Uploading PDF…" : "Starting Gmail watchdog…");
+  try {
+    const options = file ? {method:"POST",headers:{"Content-Type":"application/pdf"},body:file} : {method:"POST"};
+    const data = await request(file ? "/run/pdf" : "/run",options);
+    watch(data.run_id,true);
+  } catch (error) { controls(false); status(error.message); }
+}
+byId("gmail").onclick = () => start();
+byId("upload").onclick = () => byId("file").click();
+byId("file").onchange = () => {
+  const file = byId("file").files[0];
+  if (file) start(file);
+  byId("file").value = "";
+};
+for (const name of ["dragover","dragleave","drop"]) {
+  byId("upload").addEventListener(name,event => {
+    event.preventDefault();
+    byId("upload").classList.toggle("dragging",name === "dragover" && !busy);
+    if (name === "drop" && event.dataTransfer.files[0]) start(event.dataTransfer.files[0]);
+  });
+}
+byId("kill").onclick = async () => {
+  byId("kill").disabled = true; status("Stopping watchdog…");
+  try { await request("/kill",{method:"POST"}); }
+  catch (error) { byId("kill").disabled = !busy; status(error.message); }
+};
+controls(true); byId("kill").disabled = true;
+request("/status").then(data => {
+  homeBurn = data.burn;
+  if (data.run_id) watch(data.run_id,data.active);
+  else { burn(homeBurn); controls(false); status("Ready for a watchdog run."); }
+}).catch(error => { controls(false); status(error.message); });
+</script>
+</body>
+</html>

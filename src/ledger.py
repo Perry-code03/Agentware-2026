@@ -45,6 +45,36 @@ class Ledger:
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
+    def burn_rate(self) -> dict[str, dict[str, float]]:
+        """Project the latest recurring bill for each vendor and plan by currency."""
+        factors = {
+            "monthly": Decimal(12), "annual": Decimal(1), "annually": Decimal(1),
+            "yearly": Decimal(1), "weekly": Decimal(52), "quarterly": Decimal(4),
+        }
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                """
+                SELECT amount, currency, billing_cycle, is_free_trial FROM (
+                    SELECT amount, currency, billing_cycle, is_free_trial,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY lower(vendor), lower(coalesce(plan_name, '')), currency
+                            ORDER BY created_at DESC, id DESC
+                        ) AS latest
+                    FROM bills
+                    WHERE message_id NOT LIKE 'seed:%'
+                ) WHERE latest = 1
+                """
+            ).fetchall()
+        annual = {}
+        for amount, currency, cycle, trial in rows:
+            factor = factors.get(cycle.casefold())
+            if not trial and factor is not None:
+                annual[currency] = annual.get(currency, Decimal(0)) + Decimal(str(amount)) * factor
+        return {
+            currency: {"monthly": float(round(total / 12, 2)), "annual": float(round(total, 2))}
+            for currency, total in sorted(annual.items())
+        }
+
     def is_processed(self, message_id: str) -> bool:
         with closing(self._connect()) as connection:
             return connection.execute(
@@ -119,6 +149,10 @@ class Ledger:
                 ),
             )
         return flags
+
+
+def read_burn(db: Path) -> dict[str, dict[str, float]]:
+    return Ledger(db).burn_rate() if db.exists() else {}
 
 
 def main() -> None:

@@ -1,0 +1,185 @@
+"""Accept bills and watchdog commands from an authorized Telegram private chat."""
+
+import asyncio
+import logging
+import os
+from contextlib import suppress
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from src.audit import read_events
+from src.ledger import read_burn
+from src.supervisor import Run, RunSupervisor
+from src.telegram_api import MAX_PDF_BYTES, TelegramAPI, TelegramError, client
+
+_LOG = logging.getLogger(__name__)
+
+
+class TelegramBot:
+    def __init__(self, api: TelegramAPI, chat_id: int, runner: RunSupervisor) -> None:
+        self.api = api
+        self.chat_id = chat_id
+        self.runner = runner
+        self.delivery: asyncio.Task | None = None
+
+    async def _reply(self, text: str) -> None:
+        while text:
+            end = len(text) if len(text) <= 1900 else text.rfind("\n", 0, 1900)
+            end = end if end > 0 else 1900
+            await self.api.call("sendMessage", data={
+                "chat_id": self.chat_id, "text": text[:end],
+                "link_preview_options": {"is_disabled": True},
+            })
+            text = text[end:].lstrip("\n")
+
+    async def poll(self) -> None:
+        offset, delay = 0, 1
+        try:
+            while True:
+                try:
+                    updates = await self.api.call(
+                        "getUpdates", data={"offset": offset, "timeout": 25, "allowed_updates": ["message"]},
+                    )
+                    if not isinstance(updates, list):
+                        raise TelegramError("Invalid Telegram updates response")
+                except TelegramError as error:
+                    _LOG.warning("%s", error)
+                    await asyncio.sleep(delay)
+                    delay = min(delay * 2, 30)
+                    continue
+                delay = 1
+                for update in updates:
+                    offset = max(offset, update["update_id"] + 1)
+                    try:
+                        await self.handle(update.get("message") or {})
+                    except (TelegramError, OSError) as error:
+                        _LOG.warning("Telegram update handling failed: %s", type(error).__name__)
+        finally:
+            if self.delivery is not None:
+                self.delivery.cancel()
+                with suppress(asyncio.CancelledError):
+                    await self.delivery
+
+    async def handle(self, message: dict) -> None:
+        chat = message.get("chat", {})
+        if chat.get("type") != "private" or chat.get("id") != self.chat_id:
+            return
+        text = (message.get("text") or "").strip()
+        if text.startswith("/"):
+            command = text.split(maxsplit=1)[0].partition("@")[0].lower()
+            if command == "/kill":
+                stopped = await self.runner.stop_current()
+                await self._reply(f"Stopped run {stopped}." if stopped else "No run is active.")
+            elif command == "/status":
+                burn = await asyncio.to_thread(read_burn, self.runner.db)
+                totals = [f"{code} {rate['monthly']:,.2f}/month | {rate['annual']:,.2f}/year"
+                          for code, rate in burn.items()]
+                await self._reply("\n".join(totals) or "No recurring bills recorded yet.")
+            else:
+                await self._reply("Forward a PDF or paste bill text. Commands: /status and /kill.")
+            return
+        await self._queue_bill(text, message.get("document"))
+
+    async def _queue_bill(self, text: str, document: dict | None) -> None:
+        if self.delivery is not None and not self.delivery.done():
+            await self._reply("A Telegram bill is already being processed. Please retry after its reply.")
+            return
+        if self.runner.current and self.runner.current.active:
+            await self._reply("A watchdog run is active. Please retry when it finishes.")
+            return
+
+        file_id = None
+        if document is not None:
+            name = document.get("file_name") or ""
+            file_id = document.get("file_id")
+            if (not file_id or
+                    (document.get("mime_type") != "application/pdf" and not name.lower().endswith(".pdf"))):
+                await self._reply("Send a PDF attachment or paste the bill as text.")
+                return
+            if (document.get("file_size") or 0) > MAX_PDF_BYTES:
+                await self._reply("PDF attachments are limited to 15 MiB.")
+                return
+        elif not text:
+            await self._reply("Send a PDF attachment or paste the bill as text.")
+            return
+
+        temporary = TemporaryDirectory(prefix="billguard-telegram-")
+        try:
+            path = Path(temporary.name) / ("telegram.pdf" if file_id else "telegram.txt")
+            if not file_id:
+                path.write_text(text, encoding="utf-8")
+            run = self.runner.start(path, temporary=temporary, telegram_file_id=file_id,
+                                    isolated_db=False, notify_webhook=False)
+        except BaseException:
+            temporary.cleanup()
+            raise
+        self.delivery = asyncio.create_task(self._deliver(run))
+
+    async def _deliver(self, run: Run) -> None:
+        events: list[dict] = []
+        try:
+            status = await asyncio.shield(run.task)
+            offset = 0
+            while batch := read_events(run.trace.path, offset):
+                offset = batch[-1][0]
+                events.extend(event for _, event in batch)
+            message, reminder = _result(events, status)
+            await self._reply(message)
+            if reminder:
+                path = Path(reminder).resolve()
+                if path.parent == self.runner.reminders.resolve() and path.suffix.lower() == ".ics":
+                    with path.open("rb") as file:
+                        await self.api.call("sendDocument", data={"chat_id": self.chat_id},
+                                            files={"document": (path.name, file, "text/calendar")})
+            _delivery_event(run, events, "Telegram reply delivered")
+        except (TelegramError, OSError) as error:
+            _LOG.warning("Telegram delivery failed: %s", type(error).__name__)
+            _delivery_event(run, events, "Telegram reply delivery failed")
+
+
+def _delivery_event(run: Run, events: list[dict], detail: str) -> None:
+    latest = events[-1] if events else {}
+    run.trace.append("TELEGRAM_DELIVERY", detail, policy_verdict="ALLOW",
+                     tokens_used=latest.get("tokens_used", 0), cost_usd=latest.get("cost_usd", 0))
+
+
+def _result(events: list[dict], status: int) -> tuple[str, str | None]:
+    parts = []
+    if status == 130:
+        parts.append("BillGuard run stopped by the Kill Switch.")
+    elif status:
+        failure = next((event["detail"] for event in reversed(events) if event["state"] == "FAILED"), "")
+        parts.append(f"BillGuard could not finish. {failure}".strip())
+    else:
+        summary = next((event["detail"] for event in events if "pricing_sources" in event), None)
+        parts.append(summary or "This bill is already recorded.")
+        if summary and "\nAlerts:" not in summary:
+            parts.append("No billing anomaly detected.")
+        if summary and "https://" not in summary:
+            parts.append("No cheaper plan found.")
+    for event in events:
+        warnings = event.get("security_warnings", [])
+        parts.extend(f"REDACTED: {warning}" for warning in warnings)
+        if event.get("policy_verdict") == "BLOCK":
+            parts.append(f"BLOCK: {event.get('rule_triggered') or event['detail']}")
+    reminder = next((event["reminder_path"] for event in events if "reminder_path" in event), None)
+    return "\n".join(dict.fromkeys(parts)), reminder if status == 0 else None
+
+
+def start_telegram(runner: RunSupervisor) -> asyncio.Task | None:
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    if not token:
+        return None
+    chat = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    if not chat.isascii() or not chat.isdecimal() or int(chat) <= 0:
+        _LOG.warning("Telegram bot needs TELEGRAM_CHAT_ID for an authorized private chat")
+        return None
+
+    async def serve() -> None:
+        async with client() as session:
+            try:
+                await TelegramBot(TelegramAPI(token, session), int(chat), runner).poll()
+            except TelegramError as error:
+                _LOG.warning("%s", error)
+
+    return asyncio.create_task(serve())

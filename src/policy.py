@@ -22,6 +22,7 @@ _VENDOR_ACTIONS = frozenset({"save_gmail_draft", "prepare_switch"})
 _ALLOWED_ACTIONS = frozenset({
     "fetch_unread_bills_imap", "load_local_file", "extract_bill_json",
     "find_cheaper_plans", "create_ics_reminder", "send_webhook_alert",
+    "telegram_poll", "telegram_download", "telegram_reply",
 })
 
 
