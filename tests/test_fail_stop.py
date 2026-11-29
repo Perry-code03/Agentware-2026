@@ -146,3 +146,27 @@ def test_rejected_tool_aborts_the_rest_of_the_planner(tmp_path, monkeypatch):
     assert report["status"] == "BLOCKED" and report["blocked_stage"] == "TOOL_OBSERVE"
     assert report["cheaper_plans"] == [] and report["actions_taken"]["reminder_filename"] is None
     assert not list(guard.reminder_dir.glob("*.ics"))
+
+
+def test_reset_retries_transient_windows_mail_file_lock(tmp_path, monkeypatch):
+    from src import reset_records as reset_module
+
+    monkeypatch.setenv("MOCK_MAIL_DIR", str(tmp_path / "mock_mail"))
+    guard = _guard(tmp_path, monkeypatch)
+    message = tmp_path / "mock_mail" / "INBOX" / "bill.eml"
+    message.parent.mkdir(parents=True)
+    message.write_bytes(b"fixture")
+    original = Path.unlink
+    attempts = []
+
+    def unlink(path, *args, **kwargs):
+        if path == message:
+            attempts.append(path)
+            if len(attempts) == 1:
+                raise PermissionError("Simulated Windows sharing violation")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+    monkeypatch.setattr(reset_module, "sleep", lambda _: None)
+    guard.ledger.reset_records(reminders=guard.reminder_dir)
+    assert len(attempts) == 2 and not message.exists()

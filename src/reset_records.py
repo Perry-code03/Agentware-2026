@@ -2,15 +2,16 @@
 
 from contextlib import closing
 from pathlib import Path
+from time import sleep
 
-from src.mock_mail import mailbox
+from src.mock_mail import mailbox, mailbox_lock
 from src.policy import PolicyEngine
 
 
-def reset_records(connect, reminders: Path) -> None:
+def reset_records(connect, reminders: Path, *, clear_files: bool = True) -> None:
     PolicyEngine().check_action("reset_records")
     roots = ((mailbox("INBOX"), {".eml", ".pdf", ".seen"}),
-             (mailbox("Drafts"), {".eml"}), (reminders, {".ics"}))
+             (mailbox("Drafts"), {".eml"}), (reminders, {".ics"})) if clear_files else ()
     protected = {Path.cwd() / name for name in ("data", "traces", ".env")}
     protected |= {Path(__file__).resolve().parents[1] / name for name in ("data", "traces", ".env")}
     for directory, _ in roots:
@@ -19,7 +20,7 @@ def reset_records(connect, reminders: Path) -> None:
             raise ValueError("Reset directory overlaps protected data")
         if directory.is_symlink():
             raise ValueError("Reset directories cannot be symlinks")
-    with closing(connect()) as connection, connection:
+    with mailbox_lock, closing(connect()) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
         for table in ("bill_followups", "bill_savings", "bill_reports", "pending_approvals",
                       "bills", "processed_messages"):
@@ -28,4 +29,15 @@ def reset_records(connect, reminders: Path) -> None:
             if directory.is_dir():
                 for path in directory.iterdir():
                     if path.suffix.lower() in suffixes and (path.is_file() or path.is_symlink()):
-                        path.unlink()
+                        _unlink(path)
+
+
+def _unlink(path: Path) -> None:
+    for attempt in range(5):
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except PermissionError:
+            if attempt == 4:
+                raise
+            sleep(.05)

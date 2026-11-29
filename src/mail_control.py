@@ -75,6 +75,8 @@ def mail_routes(runner, check_origin) -> APIRouter:
     @router.post("/mock-mail/send")
     async def mock_send(request: Request, kind: Literal["hike", "trial", "normal", "duplicate", "trap"]) -> dict:
         check_origin(request)
+        if runner.resetting:
+            raise HTTPException(409, "BillGuard is clearing records")
         eml, pdf = await asyncio.to_thread(inject_test_email, kind)
 
         def start_mock(_finished=None):

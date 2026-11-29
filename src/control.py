@@ -62,6 +62,8 @@ def control_routes(
         try:
             await asyncio.to_thread(_reset, runner)
             runner.current = runner.visible = None
+        except (OSError, ValueError):
+            raise HTTPException(409, "Some local files could not be cleared. Close them and retry.") from None
         finally:
             runner.resetting = False
         return {"status": "cleared"}
@@ -152,7 +154,7 @@ def _rules(db: Path) -> BudgetRules:
 def _reset(runner: RunSupervisor) -> None:
     Ledger(runner.db).reset_records(reminders=runner.reminders)
     if runner.upload_db.is_file():
-        Ledger(runner.upload_db).reset_records(reminders=runner.reminders)
+        Ledger(runner.upload_db).reset_records(reminders=runner.reminders, clear_files=False)
 
 
 def _save_rules(db: Path, rules: BudgetRules) -> BudgetRules:

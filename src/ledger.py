@@ -55,8 +55,8 @@ class Ledger(VendorStore):
         self.preferences = Preferences(self._connect)
         self.jobs = IntakeJobs(self._connect)
 
-    def reset_records(self, *, reminders: Path = Path("reminders")) -> None:
-        reset_records(self._connect, reminders)
+    def reset_records(self, *, reminders: Path = Path("reminders"), clear_files: bool = True) -> None:
+        reset_records(self._connect, reminders, clear_files=clear_files)
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path)

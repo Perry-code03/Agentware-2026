@@ -7,11 +7,15 @@ from email.message import EmailMessage
 from email.parser import BytesHeaderParser, BytesParser
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from threading import RLock
 from uuid import uuid4
 from src.upload import MAX_BILL_BYTES
 
 from src.policy import MAX_EMAILS_PER_RUN, PolicyEngine
 from src.schemas import RawEmail
+
+
+mailbox_lock = RLock()
 
 
 def mailbox(name: str) -> Path:
@@ -95,12 +99,18 @@ def inject_test_email(kind: str) -> tuple[Path, Path]:
     PolicyEngine().check_action("inject_test_email")
     message, content = generate_bill(kind)
     filename = next(message.iter_attachments()).get_filename()
-    pdf = write_file(mailbox("INBOX") / filename, content)
-    eml = write_file(pdf.with_suffix(".eml"), message.as_bytes())
+    with mailbox_lock:
+        pdf = write_file(mailbox("INBOX") / filename, content)
+        eml = write_file(pdf.with_suffix(".eml"), message.as_bytes())
     return eml, pdf
 
 
 def list_mock_mail() -> dict[str, list[dict]]:
+    with mailbox_lock:
+        return _list_mock_mail()
+
+
+def _list_mock_mail() -> dict[str, list[dict]]:
     result = {"inbox": [], "drafts": []}
     for folder, key in (("INBOX", "inbox"), ("Drafts", "drafts")):
         for path in sorted(_messages(folder), key=lambda item: item.stat().st_mtime_ns, reverse=True):
