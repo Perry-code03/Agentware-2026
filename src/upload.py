@@ -4,7 +4,15 @@ from pathlib import Path
 
 MAX_BILL_BYTES = 15 * 1024 * 1024
 IMAGE_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
-BILL_TYPES = {**IMAGE_TYPES, ".pdf": "application/pdf", ".eml": "message/rfc822", ".txt": "text/plain"}
+BILL_TYPES = {
+    **IMAGE_TYPES,
+    ".pdf": "application/pdf",
+    ".eml": "message/rfc822",
+    ".txt": "text/plain",
+    ".html": "text/html",
+    ".htm": "text/html",
+    ".csv": "text/csv",
+}
 
 
 def check_upload(path: Path) -> None:

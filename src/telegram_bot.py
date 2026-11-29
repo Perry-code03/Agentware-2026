@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from src.audit import read_events
+from src.firewall import scrub_outbound_text
 from src.ledger import read_burn
 from src.reports import mark_alert_sent
 from src.supervisor import Run, RunSupervisor
@@ -25,6 +26,7 @@ class TelegramBot:
         self.delivery: asyncio.Task | None = None
 
     async def _reply(self, text: str) -> None:
+        text, _ = scrub_outbound_text(text)
         while text:
             end = len(text) if len(text) <= 1900 else text.rfind("\n", 0, 1900)
             end = end if end > 0 else 1900
@@ -72,6 +74,12 @@ class TelegramBot:
             if command == "/kill":
                 stopped = await self.runner.stop_current(pause=True)
                 await self._reply(f"Stopped run {stopped}." if stopped else "No run is active.")
+            elif command == "/resume":
+                if self.runner.kill_flag.exists():
+                    await self._reply("Remove kill.flag on the host before resuming.")
+                else:
+                    self.runner.automation_paused = False
+                    await self._reply("BillGuard intake resumed.")
             elif command == "/status":
                 burn = await asyncio.to_thread(read_burn, self.runner.db)
                 totals = [f"{code} {rate['monthly']:,.2f}/month | {rate['annual']:,.2f}/year"
@@ -83,6 +91,9 @@ class TelegramBot:
         await self._queue_bill(text, message.get("document"), message.get("photo") or [])
 
     async def _queue_bill(self, text: str, document: dict | None, photos: list[dict]) -> None:
+        if self.runner.paused:
+            await self._reply("BillGuard is paused. Use /resume to continue.")
+            return
         if self.delivery is not None and not self.delivery.done():
             await self._reply("A Telegram bill is already being processed. Please retry after its reply.")
             return
@@ -105,7 +116,7 @@ class TelegramBot:
             if not suffix and document.get("mime_type") == "application/pdf":
                 suffix = ".pdf"
             if not file_id or suffix not in BILL_TYPES:
-                await self._reply("Send a PDF, EML, text file, JPEG, PNG, WebP, or pasted bill text.")
+                await self._reply("Send a PDF, EML, HTML, CSV, text file, image, or pasted bill text.")
                 return
             if (document.get("file_size") or 0) > MAX_BILL_BYTES:
                 await self._reply("Attachments are limited to 15 MiB.")
@@ -125,6 +136,7 @@ class TelegramBot:
             temporary.cleanup()
             raise
         self.delivery = asyncio.create_task(self._deliver(run))
+        self.runner.track_action(self.delivery)
 
     async def _deliver(self, run: Run) -> None:
         events: list[dict] = []
@@ -134,6 +146,8 @@ class TelegramBot:
             while batch := read_events(run.trace.path, offset):
                 offset = batch[-1][0]
                 events.extend(event for _, event in batch)
+            if self.runner.paused:
+                return
             message, reminder = _result(events, status)
             await self._reply(message)
             if status == 0 and any(event.get("bill") for event in events):
@@ -166,7 +180,9 @@ def _result(events: list[dict], status: int) -> tuple[str, str | None]:
     else:
         summary = next((event["detail"] for event in events if "pricing_sources" in event), None)
         skipped = next((event["detail"] for event in events if event["state"] == "VISION_SKIPPED"), None)
-        parts.append(summary or skipped or "This bill is already recorded.")
+        review = next((event["detail"] for event in events if event["state"] == "DOCUMENT_REVIEW"), None)
+        parts.append(summary or (f"Needs review. {review}" if review else None)
+                     or skipped or "This bill is already recorded.")
         if summary and "\nAlerts:" not in summary:
             parts.append("No billing anomaly detected.")
         if summary and "https://" not in summary:

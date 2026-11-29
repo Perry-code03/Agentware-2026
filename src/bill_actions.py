@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from src.actions import create_ics_reminder, send_webhook_alert
+from src.extraction import GeminiError
 from src.planner import run_plan
 from src.policy import GMAIL_DRAFTS, PolicyViolation
 from src.pricing import annual_savings, bill_category, monthly_equivalent, plan_offers, summarize_plans
@@ -22,10 +23,19 @@ def finish_bill(agent: "BillGuard", bill: BillRecord, flags: list[str], message_
                 count: int, price_search: Callable) -> None:
     previous = agent.ledger.previous_bill_amount(bill, message_id)
     try:
+        _ensure_reminder(agent, bill)
+        if "FREE_TRIAL_EXPIRING" in flags and (
+            agent.local_actions_only or bill.vendor.strip().casefold() not in agent.contacts
+        ):
+            _queue_local_cancellation(agent, bill, flags, message_id)
         if agent.offline_extraction:
             run_standard_actions(agent, bill, flags, message_id, price_search)
         else:
-            run_gemini_actions(agent, bill, flags, message_id, count)
+            try:
+                run_gemini_actions(agent, bill, flags, message_id, count)
+            except (GeminiError, PolicyViolation):
+                agent._event("PLANNER_FALLBACK", "Continuing verified bill actions in code")
+                run_standard_actions(agent, bill, flags, message_id, price_search)
     except PolicyViolation as error:
         agent.report_events.append({"state": "POLICY_CHECK", "policy_verdict": "BLOCK",
                                     "rule_triggered": error.decision.rule_triggered})
@@ -48,16 +58,33 @@ def run_gemini_actions(agent: "BillGuard", bill: BillRecord, flags: list[str],
                       agent.contacts, agent.reminder_dir, agent._check_kill, agent._event,
                       agent.local_actions_only, agent.run_id)
     run_plan(agent.extractor, tools, count)
+    if flags and "draft_dispute_email" not in tools.completed and not agent.local_actions_only:
+        _queue_dispute(agent, bill, flags, message_id)
     category = bill_category(bill)
     if category and monthly_equivalent(bill) is not None and "search_cheaper_plans" not in tools.completed:
         tools.call("search_cheaper_plans", {"vendor": bill.vendor, "category": category,
                                           "current_price": bill.amount, "currency": bill.currency})
     summary = _publish_comparison(agent, bill, flags, message_id, tools.comparison_plans)
-    if not agent.local_actions_only and agent.notify_webhook and agent._authorize("send_webhook_alert"):
-        agent._check_kill()
-        if agent._try_delivery(send_webhook_alert, summary):
-            agent._event("EXECUTE_ACTIONS", "Phone alert sent", alert_sent=True)
-        agent._check_kill()
+    _deliver_alert(agent, message_id, summary)
+
+
+def _ensure_reminder(agent: "BillGuard", bill: BillRecord) -> None:
+    agent._check_kill()
+    if (bill.renewal_date or bill.trial_end_date) and agent._authorize("create_ics_reminder"):
+        if path := create_ics_reminder(bill, directory=agent.reminder_dir):
+            agent._event("EXECUTE_ACTIONS", f"Reminder written to {path}", reminder_path=str(path.resolve()))
+
+
+def _deliver_alert(agent: "BillGuard", message_id: str, summary: str) -> None:
+    if agent.local_actions_only or not agent.notify_webhook or not agent._authorize("send_webhook_alert"):
+        return
+    agent._check_kill()
+    if not agent.ledger.jobs.claim_alert(message_id):
+        agent._event("ALERT_SKIPPED", "Notification was already attempted in an earlier run")
+        return
+    if agent._try_delivery(send_webhook_alert, summary):
+        agent._event("EXECUTE_ACTIONS", "Phone alert sent", alert_sent=True)
+    agent._check_kill()
 
 
 def _publish_comparison(agent: "BillGuard", bill: BillRecord, flags: list[str],
@@ -86,31 +113,41 @@ def run_standard_actions(
     summary = _publish_comparison(agent, bill, flags, message_id, plans)
 
     agent._state("POLICY_CHECK")
-    reminder = agent._authorize("create_ics_reminder")
-    draft = alert = False
+    draft = False
     if not agent.local_actions_only:
         if flags or any(annual_savings(monthly or 0, plan) >= agent.ledger.preferences.rules().min_annual_savings
                         for plan in plans):
             draft = agent._authorize("save_gmail_draft", vendor=bill.vendor, mailbox=GMAIL_DRAFTS)
-        alert = agent.notify_webhook and agent._authorize("send_webhook_alert")
     agent._state("EXECUTE_ACTIONS")
-    if reminder:
-        file = create_ics_reminder(bill, directory=agent.reminder_dir)
-        if file:
-            agent._event("EXECUTE_ACTIONS", f"Reminder written to {file}", reminder_path=str(file.resolve()))
     agent._check_kill()
     if draft:
-        body = _draft_body(bill, flags)
-        agent.ledger.preferences.hold(
-            agent.run_id, message_id, bill.vendor, "gmail_draft", "Draft for review",
-            recipient=agent.contacts[bill.vendor.strip().casefold()], draft_body=body,
-        )
-        agent._event("EXECUTE_ACTIONS", "Gmail draft held for human approval",
-                     draft_subject=_DRAFT_SUBJECT, draft_body=body, gmail_draft_status="PENDING")
+        _queue_dispute(agent, bill, flags, message_id)
+    _deliver_alert(agent, message_id, summary)
+
+
+def _queue_local_cancellation(agent: "BillGuard", bill: BillRecord, flags: list[str], message_id: str) -> None:
     agent._check_kill()
-    if alert and agent._try_delivery(send_webhook_alert, summary):
-        agent._event("EXECUTE_ACTIONS", "Phone alert sent", alert_sent=True)
+    body = _draft_body(bill, flags)
+    agent.ledger.preferences.hold(
+        agent.run_id, message_id, bill.vendor, "draft_review",
+        "Cancellation draft for local review. Verify the vendor and recipient before using it.",
+        draft_body=body,
+    )
+    agent._event("EXECUTE_ACTIONS", "Cancellation draft held for local review",
+                 draft_subject="Request to cancel free trial", draft_body=body, gmail_draft_status="REVIEW_ONLY")
+
+
+def _queue_dispute(agent: "BillGuard", bill: BillRecord, flags: list[str], message_id: str) -> None:
     agent._check_kill()
+    if not agent._authorize("save_gmail_draft", vendor=bill.vendor, mailbox=GMAIL_DRAFTS):
+        return
+    body = _draft_body(bill, flags)
+    agent.ledger.preferences.hold(
+        agent.run_id, message_id, bill.vendor, "gmail_draft", "Draft for review",
+        recipient=agent.contacts[bill.vendor.strip().casefold()], draft_body=body,
+    )
+    agent._event("EXECUTE_ACTIONS", "Gmail draft held for human approval",
+                 draft_subject=_DRAFT_SUBJECT, draft_body=body, gmail_draft_status="PENDING")
 
 
 def _draft_body(bill: BillRecord, flags: list[str]) -> str:

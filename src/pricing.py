@@ -4,35 +4,32 @@ import json
 import logging
 import os
 import re
+from contextvars import ContextVar
 from datetime import UTC, datetime
-from decimal import Decimal
 from pathlib import Path
-from time import sleep
+from time import monotonic, sleep
 from urllib.parse import urlsplit
 
 import httpx
-from ddgs import DDGS
-from ddgs.exceptions import DDGSException
 from dotenv import load_dotenv
 from pydantic import ValidationError
 
 from src.money import AMOUNT, parse_amount
 from src.policy import PolicyEngine
-from src.schemas import BillRecord, CompetitorPlan
+from src.plan_comparison import annual_savings as annual_savings, bill_category as bill_category
+from src.plan_comparison import monthly_equivalent as monthly_equivalent, plan_offers as plan_offers
+from src.plan_comparison import summarize_plans as summarize_plans
+from src.schemas import CompetitorPlan
 
 _LOG = logging.getLogger(__name__)
 _FALLBACK = Path(__file__).resolve().parents[1] / "data" / "fallback_plans.json"
-_CATEGORIES = {"broadband", "mobile", "streaming", "cloud storage"}
+_DEADLINE = ContextVar("price_search_deadline", default=float("inf"))
+_CATEGORIES = {"broadband", "mobile", "streaming", "cloud storage", "energy", "utilities"}
 _MARKETS = {"INR": "India", "USD": "United States", "EUR": "Spain", "GBP": "United Kingdom"}
 _CURRENCY = {"INR": r"(?:\bINR\b|\bRs\.?|₹)", "USD": r"(?:\bUSD\b|US\$|\$)",
              "GBP": r"(?:\bGBP\b|£)", "EUR": r"(?:\bEUR\b|€)"}
 _MONTH = r"(?:\s*(?:/|per\s+|a\s+|for\s+(?:1\s+)?|each\s+)\s*(?:month|mo|m)\b|\s+monthly\b)"
 _PREFIX_MONTH = r"\bmonthly\s+(?:(?:plan|rental|price|fee|cost)\s*)?[:–-]?\s*"
-
-
-def annual_savings(current_price: float, plan: CompetitorPlan) -> float:
-    difference = Decimal(str(current_price)) - Decimal(str(plan.monthly_price))
-    return float((difference * 12).quantize(Decimal("0.01")))
 
 
 def _keenable(query: str, key: str | None) -> list[dict]:
@@ -43,12 +40,15 @@ def _keenable(query: str, key: str | None) -> list[dict]:
         endpoint += "/public"
         headers = {"X-Keenable-Title": "BillGuard"}
     for attempt in range(3):
+        remaining = _DEADLINE.get() - monotonic()
+        if remaining <= 0:
+            break
         PolicyEngine().check_action("find_cheaper_plans")
         try:
             response = httpx.post(
                 endpoint, headers=headers,
                 json={"query": query, "max_results": 12, "snippet_max_length": 1200,
-                      "mode": "realtime"}, timeout=8,
+                      "mode": "realtime"}, timeout=min(remaining, 3),
             )
             response.raise_for_status()
             rows = response.json().get("results")
@@ -64,16 +64,28 @@ def _keenable(query: str, key: str | None) -> list[dict]:
         except (httpx.RequestError, ValueError, AttributeError):
             break
         if attempt < 2:
-            sleep(max(2 ** attempt, int(retry_after) if retry_after.isdecimal() else 0))
+            delay = max(2 ** attempt, int(retry_after) if retry_after.isdecimal() else 0)
+            if delay >= _DEADLINE.get() - monotonic():
+                break
+            sleep(delay)
     _LOG.warning("Keenable search failed")
     return []
 
 
 def _ddgs(query: str) -> list[dict]:
     PolicyEngine().check_action("find_cheaper_plans")
+    remaining = _DEADLINE.get() - monotonic()
+    if remaining <= 0:
+        return []
     try:
-        return DDGS(timeout=8).text(query, max_results=12, backend="duckduckgo")
-    except (DDGSException, ImportError, OSError) as error:
+        from ddgs import DDGS
+        from ddgs.exceptions import DDGSException
+    except ImportError as error:
+        _LOG.warning("DDGS search unavailable (%s)", type(error).__name__)
+        return []
+    try:
+        return DDGS(timeout=min(remaining, 2)).text(query, max_results=12, backend="duckduckgo")
+    except (DDGSException, OSError) as error:
         _LOG.warning("DDGS search unavailable (%s)", type(error).__name__)
         return []
 
@@ -135,7 +147,14 @@ def _cheaper(plans: list[CompetitorPlan], vendor: str, price: float) -> list[Com
 def find_cheaper_plans(
     vendor: str, category: str, current_price: float, currency: str
 ) -> list[CompetitorPlan]:
-    """Return cheaper live plans, or labeled sandbox data when live pricing fails."""
+    token = _DEADLINE.set(monotonic() + 4)
+    try:
+        return _search_plans(vendor, category, current_price, currency)
+    finally:
+        _DEADLINE.reset(token)
+
+
+def _search_plans(vendor: str, category: str, current_price: float, currency: str) -> list[CompetitorPlan]:
     PolicyEngine().check_action("find_cheaper_plans")
     load_dotenv()
     category = category.casefold()
@@ -171,41 +190,3 @@ def find_cheaper_plans(
         for row in rows if row["currency"] == currency
     ]
     return _cheaper(fallback, vendor, current_price)
-
-
-def bill_category(bill: BillRecord) -> str | None:
-    text = f"{bill.vendor} {bill.plan_name or ''}".casefold()
-    for category, words in (
-        ("cloud storage", ("cloud", "storage", "backup", "dropbox", "onedrive")),
-        ("broadband", ("broadband", "fiber", "fibre", "internet")),
-        ("mobile", ("mobile", "prepaid", "postpaid", "cellular")),
-        ("streaming", ("streaming", "hotstar", "disney+", "prime video", "ott", "netflix", "spotify", "entertainment", "streamplus")),
-    ):
-        if any(word in text for word in words):
-            return category
-    return None
-
-
-def monthly_equivalent(bill: BillRecord) -> float | None:
-    factors = {"monthly": 12, "annual": 1, "annually": 1, "yearly": 1, "quarterly": 4, "weekly": 52}
-    periods = factors.get(bill.billing_cycle.strip().casefold())
-    return float(Decimal(str(bill.amount)) * periods / 12) if periods else None
-
-
-def plan_offers(bill: BillRecord, plans: list[CompetitorPlan]) -> list[dict]:
-    monthly = monthly_equivalent(bill) or 0
-    return [{**plan.model_dump(mode="json", exclude={"currency"}),
-             "annual_savings": annual_savings(monthly, plan)} for plan in plans]
-
-
-def summarize_plans(bill: BillRecord, flags: list[str], plans: list[CompetitorPlan]) -> str:
-    summary = [f"{bill.vendor} | {bill.currency} {bill.amount:,.2f} | {bill.billing_cycle}"]
-    if flags:
-        summary.append(f"Alerts: {', '.join(flags)}")
-    for plan in plans:
-        summary.append(
-            f"{plan.provider} | {plan.currency} {plan.monthly_price:,.2f}/month | "
-            f"estimated annual savings {annual_savings(monthly_equivalent(bill) or 0, plan):,.2f} "
-            f"({plan.source})\n{plan.url}"
-        )
-    return "\n".join(summary)

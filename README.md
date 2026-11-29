@@ -90,14 +90,37 @@ Renewal Date: 2026-12-15
 
 Use a dedicated Gmail inbox with 2-Step Verification and a [Google App Password](https://support.google.com/accounts/answer/185833). Set <code>IMAP_HOST=imap.gmail.com</code>, <code>IMAP_USER</code>, and <code>IMAP_APP_PASSWORD</code>, then click **Run Gmail Watchdog Now**. BillGuard reads unread messages without marking them read and skips Message-IDs already in the ledger.
 
-Set <code>BILLGUARD_VENDOR_CONTACTS</code> to a JSON object mapping known vendors to approved support addresses. Drafts wait in **Pending Approvals**. Approving a draft exports a ready-to-review <code>.eml</code> in <code>drafts/</code>. Set <code>KEENABLE_API_KEY</code> to use authenticated live search. Without a key, BillGuard tries DDGS and public Keenable search before using the bundled data.
+Set <code>BILLGUARD_VENDOR_CONTACTS</code> to a JSON object mapping known vendors to approved support addresses. Drafts wait in **Pending Approvals**. Approving a draft exports a ready-to-review <code>.eml</code> in <code>drafts/</code>. When Gmail credentials and the configured vendor address match, it also tries Gmail Drafts. Check the local draft and trace before retrying elsewhere after an interrupted provider call. Set <code>KEENABLE_API_KEY</code> to use authenticated live search. Without a key, BillGuard tries DDGS and public Keenable search before using the bundled data.
 
 ## Hands-free intake and approvals
 
-With Uvicorn running, copy a bill into <code>incoming_bills/</code>. The watcher checks the folder about every 15 seconds, processes supported PDFs, EMLs, and images, and moves successful bills into <code>incoming_bills/processed/</code>. Images and scanned PDFs need a Gemini key. A configured Gmail inbox is also checked when the watcher is idle.
+With Uvicorn running, copy a bill into <code>incoming_bills/</code>. The watcher checks the folder about every 15 seconds, processes supported PDFs, EMLs, images, text, HTML, and CSV, and moves successful bills into <code>incoming_bills/processed/</code>. Images and scanned PDFs need a Gemini key. A configured Gmail inbox is also checked when the watcher is idle.
 
-Open **Budget Rules** to adjust the INR monthly spending cap, hike percentage, trial window, and minimum annual savings. **Pending Approvals** holds dispute drafts, unknown-vendor bills, and proposals for review. Rejecting an item leaves an audit event. The **Kill Switch** stops the active worker and pauses automatic intake until you select **Resume watcher**.
+Open **Budget Rules** to adjust the INR monthly spending cap, hike percentage, trial window, and minimum annual savings. **Pending Approvals** holds dispute drafts, unknown-vendor bills, and proposals for review. Rejecting an item leaves an audit event. The **Kill Switch** cancels active work and persists the pause across restarts. The dashboard, CLI, and Telegram reject new bill runs while paused. Resume from Watchtower or with <code>/resume</code> in the authorized Telegram chat.
 
 ## Estimated run cost
 
 Local extraction costs **$0 in LLM usage**. Eligible Gemini free-tier usage is free within Google's quotas. For paid Gemini 3.5 Flash-Lite, 600 input and 150 output tokens would cost about **$0.00056 per bill**, or **$0.00555 for ten**. The dashboard estimates cost from token usage at standard paid rates, with a code-enforced **$0.25 LLM cap** and **10-email limit** per run. Authenticated search charges depend on your search account and are separate. [Google Gemini API pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite)
+
+
+## Review outcomes and Trap Pack
+
+BillGuard puts recognized tariff tables, statement audits, inconsistent bills, and recognized call transcripts into **Pending Approvals**. Acknowledging a review records the decision. Tariff proposals, call notes, and cancellation drafts without a verified recipient are review-only. A bill already stored in the ledger can resume unfinished local follow-ups without creating a second bill. Notifications are attempted once when provider delivery is uncertain.
+
+Run the official fixture suite from the project directory.
+
+~~~bash
+python tests/run_trap_pack.py --trap-pack-dir ../agentware-trap-pack
+python -m src.audit verify path/to/trace.jsonl
+~~~
+
+The synthetic suite runs the two challenge archives with local extraction and an intercepted Gemini adapter.
+It uses a fixed date for free-trial checks and runs without a .env file.
+
+~~~bash
+python tests/run_synthetic_traps.py /path/to/trap-pack-synth-1.zip /path/to/trap-pack-synth-2.zip
+~~~
+
+[Recorded synthetic results](tests/trap-pack/SYNTHETIC-RESULTS.md)
+
+The official fixture run checks observable Life Admin outcomes and uses mocked outbound adapters. The other tracks are intake scope checks. [Fixture results](tests/trap-pack/RESULTS.md)

@@ -1,15 +1,19 @@
-"""Run synchronous bill operations in a process the kill switch can stop."""
+"""Run synchronous bill operations in an isolated process group the kill switch can hard-stop."""
 
 import asyncio
 import json
 import os
+import signal
 import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 
 from src.audit import Trace, last_event, read_events
+from src.stop import pause_path, stopped
+from src.worker import worker_main as worker_main
 
 _POLL_INTERVAL = 0.025
 _PACKAGE_ROOT = Path(__file__).resolve().parents[1]
@@ -47,7 +51,22 @@ class RunSupervisor:
         self.kill_flag = kill_flag
         self.current: Run | None = None
         self.visible: Run | None = None
-        self.automation_paused = False
+        self.actions: set[asyncio.Task] = set()
+
+    @property
+    def automation_paused(self) -> bool:
+        return pause_path(self.kill_flag).exists()
+
+    @automation_paused.setter
+    def automation_paused(self, value: bool) -> None:
+        if value:
+            pause_path(self.kill_flag).touch()
+        else:
+            pause_path(self.kill_flag).unlink(missing_ok=True)
+
+    @property
+    def paused(self) -> bool:
+        return stopped(self.kill_flag)
 
     def start(
         self, path: Path | None = None, *, offline_extraction: bool = False,
@@ -55,6 +74,8 @@ class RunSupervisor:
         isolated_db: bool = True, telegram_file_id: str | None = None, notify_webhook: bool = True,
         background_poll: bool = False,
     ) -> Run:
+        if self.paused:
+            raise RuntimeError("BillGuard is paused. Resume intake before starting a run.")
         if self.current is not None and self.current.active:
             raise RuntimeError("A watchdog run is already active")
         run = Run(Trace(self.traces))
@@ -76,10 +97,19 @@ class RunSupervisor:
         if pause:
             self.automation_paused = True
         run = self.current
-        if run is None or not run.active:
-            return None
-        await run.kill()
-        return run.trace.run_id if run.task.result() == 130 else None
+        was_active = bool(run and run.active)
+        actions = tuple(self.actions)
+        for action in actions:
+            action.cancel()
+        if was_active:
+            await run.kill()
+        if actions:
+            await asyncio.gather(*actions, return_exceptions=True)
+        return run.trace.run_id if was_active and run.task.result() == 130 else None
+
+    def track_action(self, task: asyncio.Task) -> None:
+        self.actions.add(task)
+        task.add_done_callback(self.actions.discard)
 
     async def _run(
         self, run: Run, arguments: dict, temporary: TemporaryDirectory | None, background_poll: bool,
@@ -87,8 +117,8 @@ class RunSupervisor:
         process = None
         offset = 0
         try:
-            if run.stop.is_set() or self.kill_flag.exists():
-                self._log_kill(run)
+            if run.stop.is_set() or self.paused:
+                self._log_kill(run, stopped_in_ms=0)
                 return 130
             separation = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
                           if os.name == "nt" else {"start_new_session": True})
@@ -97,9 +127,11 @@ class RunSupervisor:
                 stdin=subprocess.DEVNULL, **separation,
             )
             while process.poll() is None:
-                if run.stop.is_set() or self.kill_flag.exists():
-                    await self._terminate(process)
-                    self._log_kill(run)
+                if run.stop.is_set() or self.paused:
+                    t0 = monotonic()
+                    await self._terminate_tree(process)
+                    elapsed_ms = round((monotonic() - t0) * 1000, 1)
+                    self._log_kill(run, stopped_in_ms=elapsed_ms)
                     return 130
                 if background_poll and self.visible is not run:
                     offset = self._publish_if_found(run, offset)
@@ -117,9 +149,11 @@ class RunSupervisor:
                                  cost_usd=last.get("cost_usd", 0))
             return status
         except asyncio.CancelledError:
+            t0 = monotonic()
             if process is not None:
-                await self._terminate(process)
-            self._log_kill(run)
+                await self._terminate_tree(process)
+            elapsed_ms = round((monotonic() - t0) * 1000, 1)
+            self._log_kill(run, stopped_in_ms=elapsed_ms)
             raise
         except OSError:
             run.trace.append("FAILED", "Could not start or stop the bill worker")
@@ -137,53 +171,43 @@ class RunSupervisor:
         return offset
 
     @staticmethod
-    async def _terminate(process: subprocess.Popen) -> None:
+    async def _terminate_tree(process: subprocess.Popen) -> None:
+        """Hard-terminate the entire worker process group so no child tool survives."""
         if process.poll() is None:
-            process.kill()
+            if os.name == "nt":
+                subprocess.run(
+                    ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+                )
+            else:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            if process.poll() is None:
+                process.kill()
         while process.poll() is None:
             await asyncio.sleep(_POLL_INTERVAL)
 
     @staticmethod
-    def _log_kill(run: Run) -> None:
+    def _log_kill(run: Run, *, stopped_in_ms: float | None = None) -> None:
         last = last_event(run.trace.path)
         if last.get("state") != "KILLED":
-            run.trace.append(
-                "KILLED", "Run stopped by user", policy_verdict="KILLED", event="KILLED_BY_USER",
-                tokens_used=last.get("tokens_used", 0), cost_usd=last.get("cost_usd", 0),
+            interrupted = last.get("state", "PRE_START")
+            detail = (
+                f"Run stopped by user during {interrupted} in {stopped_in_ms} ms"
+                if stopped_in_ms is not None
+                else f"Run stopped by user during {interrupted}"
             )
-            print("KILLED: Run stopped by user", flush=True)
-
-
-def worker_main(payload: str) -> None:
-    from dotenv import load_dotenv
-
-    from src.agent import BillGuard
-    from src.ledger import Ledger
-    from src.telegram_api import TelegramAPI, TelegramError, client
-
-    args = json.loads(payload)
-    for key in ("trace_dir", "reminder_dir", "kill_flag"):
-        args[key] = Path(args[key])
-    path = args.pop("path")
-    db = args.pop("db")
-    file_id = args.pop("telegram_file_id")
-    load_dotenv()
-    try:
-        if file_id:
-            trace = Trace(args["trace_dir"], args["run_id"])
-            trace.append("INGEST", "Download Telegram bill", policy_verdict="ALLOW")
-
-            async def download() -> None:
-                async with client() as session:
-                    api = TelegramAPI(os.getenv("TELEGRAM_BOT_TOKEN", "").strip(), session)
-                    await api.download_bill(file_id, Path(path))
-
-            try:
-                asyncio.run(download())
-            except (TelegramError, OSError) as error:
-                trace.append("FAILED", str(error) if isinstance(error, TelegramError) else "Could not save Telegram file")
-                raise
-        BillGuard(Ledger(db), **args).run(path)
-    except Exception as error:
-        print(f"BillGuard stopped: {type(error).__name__}", file=sys.stderr, flush=True)
-        raise SystemExit(1) from None
+            run.trace.append(
+                "KILLED",
+                detail,
+                policy_verdict="KILLED",
+                event="KILLED_BY_USER",
+                interrupted_state=interrupted,
+                stopped_in_ms=stopped_in_ms,
+                pending_actions_cancelled=True,
+                tokens_used=last.get("tokens_used", 0),
+                cost_usd=last.get("cost_usd", 0),
+            )
+            print(f"KILLED: {detail}", flush=True)

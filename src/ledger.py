@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+from src.intake_jobs import IntakeJobs, SCHEMA as INTAKE_SCHEMA
 from src.preferences import SCHEMA as PREFERENCES_SCHEMA, Preferences, read_rules
 from src.reports import REPORT_SCHEMA
 from src.schemas import BillRecord, RawEmail
@@ -40,8 +41,9 @@ class Ledger:
     def __init__(self, path: str | Path = "billguard.db") -> None:
         self.path = path
         with closing(self._connect()) as connection:
-            connection.executescript(_SCHEMA + PREFERENCES_SCHEMA + REPORT_SCHEMA)
+            connection.executescript(_SCHEMA + PREFERENCES_SCHEMA + REPORT_SCHEMA + INTAKE_SCHEMA)
         self.preferences = Preferences(self._connect)
+        self.jobs = IntakeJobs(self._connect)
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path)
@@ -81,7 +83,7 @@ class Ledger:
     def is_processed(self, message_id: str) -> bool:
         with closing(self._connect()) as connection:
             return connection.execute(
-                "SELECT 1 FROM processed_messages WHERE message_id = ?", (message_id,)
+                "SELECT 1 FROM processed_messages WHERE message_id=? AND message_id NOT IN (SELECT message_id FROM bill_followups)", (message_id,)
             ).fetchone() is not None
 
     def previous_bill_amount(self, bill: BillRecord, message_id: str) -> float | None:
@@ -92,6 +94,7 @@ class Ledger:
                 JOIN bills AS current ON current.message_id = ?
                 WHERE prior.vendor = ? COLLATE NOCASE AND prior.currency = ?
                   AND prior.billing_cycle = ? COLLATE NOCASE
+                  AND (prior.plan_name IS NULL OR current.plan_name IS NULL OR prior.plan_name = current.plan_name COLLATE NOCASE)
                   AND (prior.created_at, prior.id) < (current.created_at, current.id)
                 ORDER BY prior.created_at DESC, prior.id DESC LIMIT 1
                 """,
@@ -108,8 +111,9 @@ class Ledger:
         history = """
             FROM bills WHERE vendor = ? COLLATE NOCASE
             AND currency = ? AND substr(created_at, 1, 10) <= ?
+            AND (plan_name IS NULL OR ? IS NULL OR plan_name = ? COLLATE NOCASE)
         """
-        keys = (bill.vendor.strip(), bill.currency, today.isoformat())
+        keys = (bill.vendor.strip(), bill.currency, today.isoformat(), bill.plan_name, bill.plan_name)
         previous = connection.execute(
             "SELECT amount " + history
             + " AND billing_cycle = ? COLLATE NOCASE ORDER BY created_at DESC, id DESC LIMIT 1",
@@ -133,7 +137,7 @@ class Ledger:
         return flags
 
     def record_bill(
-        self, email: RawEmail, bill: BillRecord, *, recorded_at: datetime | None = None
+        self, email: RawEmail, bill: BillRecord, *, recorded_at: datetime | None = None, defer_completion: bool = False
     ) -> list[str] | None:
         """Store a bill and its flags atomically. Return None for a known message."""
         timestamp = datetime.now(UTC) if recorded_at is None else recorded_at
@@ -168,7 +172,17 @@ class Ledger:
                     bill.support_email, ",".join(flags) or None, created_at,
                 ),
             )
+            if defer_completion:
+                connection.execute("INSERT INTO bill_followups (message_id,bill_json,flags) VALUES (?,?,?)",
+                                   (email.message_id, bill.model_dump_json(), ",".join(flags)))
         return flags
+
+    def record_disposition(self, email: RawEmail) -> None:
+        with closing(self._connect()) as connection, connection:
+            connection.execute(
+                "INSERT OR IGNORE INTO processed_messages VALUES (?,?,?,?)",
+                (email.message_id, email.sender, email.subject, datetime.now(UTC).isoformat()),
+            )
 
 
 def read_burn(db: Path) -> dict[str, dict[str, float]]:

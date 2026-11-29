@@ -9,7 +9,9 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
 
+from src.approval_worker import ApprovalInterrupted, resolve_approval
 from src.ledger import Ledger
+from src.policy import PolicyViolation
 from src.preferences import BudgetRules
 from src.supervisor import RunSupervisor
 
@@ -29,18 +31,26 @@ def control_routes(
         return await asyncio.to_thread(_save_rules, runner.db, rules)
 
     @router.post("/approvals/{identifier}/{decision}")
-    async def resolve(request: Request, identifier: int, decision: Literal["approve", "reject"]) -> dict:
+    async def resolve(request: Request, identifier: int, decision: Literal["approve", "reject"],
+                      source: Literal["live", "upload"] = "live") -> dict:
         check_origin(request)
-        if runner.kill_flag.exists():
-            raise HTTPException(409, "Remove kill.flag before approving or rejecting items")
+        if request.app.state.closing.is_set():
+            raise HTTPException(503, "The dashboard is shutting down")
+        if runner.paused:
+            raise HTTPException(409, "Resume BillGuard before reviewing an item")
+        db = runner.upload_db if source == "upload" else runner.db
+        if not db.is_file():
+            raise HTTPException(404, "Approval item not found")
         try:
-            return await asyncio.to_thread(
-                _resolve, runner.db, identifier, decision == "approve", drafts, runner.traces,
-            )
+            return await resolve_approval(runner, db, identifier, decision == "approve", drafts)
+        except ApprovalInterrupted:
+            raise HTTPException(409, "Approval was interrupted. Check the audit trail and local drafts.") from None
         except LookupError:
             raise HTTPException(404, "Approval item not found") from None
         except ValueError:
             raise HTTPException(409, "Approval item already resolved") from None
+        except PolicyViolation as error:
+            raise HTTPException(409, error.decision.rule_triggered) from None
 
     @router.post("/watcher/resume")
     async def resume(request: Request) -> dict:
@@ -59,10 +69,13 @@ def _snapshot(runner: RunSupervisor) -> dict:
         rules, pending, savings = preferences.rules(), preferences.pending(), preferences.savings()
     else:
         rules, pending, savings = BudgetRules(), [], {}
+    pending = [{**item, "source": "live"} for item in pending]
+    if runner.upload_db.exists():
+        pending.extend({**item, "source": "upload"} for item in Ledger(runner.upload_db).preferences.pending())
     return {
         "rules": rules.model_dump(), "pending": pending, "savings": savings,
         "recent_bills": _recent_bills(runner.db, runner.upload_db),
-        "paused": runner.automation_paused or runner.kill_flag.exists(),
+        "paused": runner.paused,
     }
 
 
@@ -93,7 +106,3 @@ def _recent_bills(*paths: Path) -> list[dict]:
 
 def _save_rules(db: Path, rules: BudgetRules) -> BudgetRules:
     return Ledger(db).preferences.save_rules(rules)
-
-
-def _resolve(db: Path, identifier: int, approve: bool, drafts: Path, traces: Path) -> dict:
-    return Ledger(db).preferences.resolve(identifier, approve, drafts, traces)

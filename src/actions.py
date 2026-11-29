@@ -1,4 +1,4 @@
-"""Policy-gated draft, calendar, and phone notification actions."""
+"""Policy-gated draft, calendar, and phone notification actions with egress scrubbing."""
 
 import imaplib
 import json
@@ -9,11 +9,13 @@ from email.message import EmailMessage
 from email.policy import SMTP
 from hashlib import sha256
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 
 import httpx
 from dotenv import load_dotenv
 
+from src.firewall import scrub_outbound_text
 from src.policy import GMAIL_DRAFTS, PolicyEngine, PolicyViolation
 from src.schemas import BillRecord
 
@@ -34,7 +36,7 @@ def vendor_contacts() -> dict[str, str]:
 def save_gmail_draft(
     to_email: str, subject: str, body: str, *, vendor: str | None = None
 ) -> bool:
-    """Store a MIME message in Gmail Drafts when the vendor address is trusted."""
+    """Store a scrubbed MIME message in Gmail Drafts when the vendor address is trusted."""
     contacts = vendor_contacts()
     if vendor is None:
         vendor = next((name for name, address in contacts.items() if address == to_email), "")
@@ -45,12 +47,15 @@ def save_gmail_draft(
     if not all((host, user, password)):
         return False
 
+    safe_subject, _ = scrub_outbound_text(subject)
+    safe_body, _ = scrub_outbound_text(body)
     message = EmailMessage(policy=SMTP)
     message["From"] = user
     message["To"] = to_email
-    message["Subject"] = subject
-    message.set_content(body)
-    with imaplib.IMAP4_SSL(host, ssl_context=ssl.create_default_context(), timeout=15) as client:
+    message["Subject"] = safe_subject
+    message.set_content(safe_body)
+    with imaplib.IMAP4_SSL(host, port=int(os.getenv("IMAP_PORT", "993")),
+                           ssl_context=ssl.create_default_context(), timeout=15) as client:
         client.login(user, password)
         status, _ = client.append(GMAIL_DRAFTS, r"(\Draft)", None, message.as_bytes())
         if status != "OK":
@@ -96,14 +101,23 @@ def create_ics_reminder(bill: BillRecord, *, directory: Path = Path("reminders")
     ]
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{deadline}-{token}.ics"
-    path.write_bytes(("\r\n".join(map(_fold_ics, lines)) + "\r\n").encode("utf-8"))
+    if not path.exists():
+        with NamedTemporaryFile(dir=directory, delete=False) as output:
+            temporary = Path(output.name)
+            try:
+                output.write(("\r\n".join(map(_fold_ics, lines)) + "\r\n").encode("utf-8"))
+                output.close()
+                temporary.replace(path)
+            finally:
+                temporary.unlink(missing_ok=True)
     return path
 
 
 def send_webhook_alert(summary: str) -> bool:
-    """Send a notification to the configured Discord or Telegram destination."""
+    """Send a scrubbed notification to the configured Discord or Telegram destination."""
     PolicyEngine().check_action("send_webhook_alert")
     load_dotenv()
+    safe_summary, _ = scrub_outbound_text(summary)
     discord = os.getenv("DISCORD_WEBHOOK_URL")
     token, chat = os.getenv("TELEGRAM_BOT_TOKEN"), os.getenv("TELEGRAM_CHAT_ID")
     if discord:
@@ -112,12 +126,12 @@ def send_webhook_alert(summary: str) -> bool:
                 or not address.path.startswith("/api/webhooks/")):
             raise ValueError("Invalid Discord webhook URL")
         url = discord
-        payload = {"content": summary[:2000], "allowed_mentions": {"parse": []}}
+        payload = {"content": safe_summary[:2000], "allowed_mentions": {"parse": []}}
     elif token and chat:
         if not token.replace(":", "", 1).replace("_", "").replace("-", "").isalnum():
             raise ValueError("Invalid Telegram bot token")
         url = f"https://api.telegram.org/bot{token}/sendMessage"
-        payload = {"chat_id": chat, "text": summary[:4096]}
+        payload = {"chat_id": chat, "text": safe_summary[:4096]}
     else:
         return False
     try:
