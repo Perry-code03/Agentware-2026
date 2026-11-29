@@ -1,7 +1,6 @@
 """Policy-gated draft, calendar, and phone notification actions with egress scrubbing."""
 
 import imaplib
-import json
 import os
 import ssl
 from datetime import UTC, datetime
@@ -18,43 +17,49 @@ from dotenv import load_dotenv
 from src.firewall import scrub_outbound_text
 from src.policy import GMAIL_DRAFTS, PolicyEngine, PolicyViolation
 from src.schemas import BillRecord
+from src.vendor_store import VendorStore, parse_vendor_contacts
+from src.watcher import imap_configured, imap_settings, mail_mode
 
 
 def vendor_contacts() -> dict[str, str]:
     """Read trusted vendor-to-recipient bindings from local configuration."""
     load_dotenv()
-    contacts = json.loads(os.getenv("BILLGUARD_VENDOR_CONTACTS") or "{}")
-    if not isinstance(contacts, dict) or any(
-        not isinstance(address, str) or "@" not in address
-        or any(character.isspace() or character in ",;<>" for character in address)
-        for address in contacts.values()
-    ):
-        raise ValueError("BILLGUARD_VENDOR_CONTACTS must map vendors to single email addresses")
-    return {name.strip().casefold(): address for name, address in contacts.items()}
+    return parse_vendor_contacts(os.getenv("BILLGUARD_VENDOR_CONTACTS"))
 
 
 def save_gmail_draft(
-    to_email: str, subject: str, body: str, *, vendor: str | None = None
+    to_email: str, subject: str, body: str, *, vendor: str | None = None,
+    vendors: VendorStore | None = None
 ) -> bool:
     """Store a scrubbed MIME message in Gmail Drafts when the vendor address is trusted."""
-    contacts = vendor_contacts()
-    if vendor is None:
-        vendor = next((name for name, address in contacts.items() if address == to_email), "")
-    PolicyEngine(contacts).check_action("save_gmail_draft", vendor=vendor, mailbox=GMAIL_DRAFTS)
-    if contacts.get(vendor.strip().casefold()) != to_email:
+    if vendors and vendor:
+        policy = PolicyEngine(vendor_lookup=vendors.is_vendor_allowed)
+        recipient = vendors.vendor_support_email(vendor)
+    else:
+        contacts = vendor_contacts()
+        vendor = vendor or next((name for name, address in contacts.items() if address == to_email), "")
+        policy = PolicyEngine(contacts)
+        recipient = contacts.get(vendor.strip().casefold())
+    policy.check_action("save_gmail_draft", vendor=vendor, mailbox=GMAIL_DRAFTS)
+    if not recipient or recipient != to_email:
         raise PolicyViolation("VENDOR_RECIPIENT_MISMATCH")
-    host, user, password = (os.getenv(key) for key in ("IMAP_HOST", "IMAP_USER", "IMAP_APP_PASSWORD"))
-    if not all((host, user, password)):
-        return False
-
     safe_subject, _ = scrub_outbound_text(subject)
     safe_body, _ = scrub_outbound_text(body)
+    if mail_mode() == "mock":
+        from src.mock_mail import save_mock_draft
+
+        save_mock_draft(to_email, safe_subject, safe_body)
+        return True
+    settings = imap_settings()
+    host, user, password = (settings[key] for key in ("IMAP_HOST", "IMAP_USER", "IMAP_APP_PASSWORD"))
+    if not imap_configured():
+        return False
     message = EmailMessage(policy=SMTP)
     message["From"] = user
     message["To"] = to_email
     message["Subject"] = safe_subject
     message.set_content(safe_body)
-    with imaplib.IMAP4_SSL(host, port=int(os.getenv("IMAP_PORT", "993")),
+    with imaplib.IMAP4_SSL(host, port=int(settings["IMAP_PORT"] or "993"),
                            ssl_context=ssl.create_default_context(), timeout=15) as client:
         client.login(user, password)
         status, _ = client.append(GMAIL_DRAFTS, r"(\Draft)", None, message.as_bytes())

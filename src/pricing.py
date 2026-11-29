@@ -184,9 +184,14 @@ def _search_plans(vendor: str, category: str, current_price: float, currency: st
     if options := _cheaper(live, vendor, current_price):
         return options
     _LOG.warning("No monthly price found in live results; source=sandbox_fallback")
-    rows = json.loads(_FALLBACK.read_text(encoding="utf-8"))["categories"].get(category, [])
+    return fallback_plans(vendor, category, current_price, currency)
+
+
+def fallback_plans(vendor: str, category: str, current_price: float, currency: str) -> list[CompetitorPlan]:
+    PolicyEngine().check_action("find_cheaper_plans")
+    rows = json.loads(_FALLBACK.read_text(encoding="utf-8"))["categories"].get(category.casefold(), [])
     fallback = [
         CompetitorPlan.model_validate({**row, "source": "sandbox_fallback"})
-        for row in rows if row["currency"] == currency
+        for row in rows if row["currency"] == currency.upper()
     ]
     return _cheaper(fallback, vendor, current_price)

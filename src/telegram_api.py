@@ -12,6 +12,7 @@ _BASE = "https://api.telegram.org"
 _ACTIONS = {
     "getUpdates": "telegram_poll", "getFile": "telegram_download",
     "sendMessage": "telegram_reply", "sendDocument": "telegram_reply",
+    "answerCallbackQuery": "telegram_reply",
 }
 
 

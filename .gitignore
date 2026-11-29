@@ -19,3 +19,6 @@ drafts/
 /traces/
 
 *.jsonl.lock
+
+mock_mail/
+tmp_test_bills/

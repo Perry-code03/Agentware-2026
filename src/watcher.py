@@ -35,8 +35,29 @@ def imap_settings() -> dict[str, str]:
     return {name: os.environ.get(name, settings.get(name) or "").strip() for name in IMAP_SETTINGS}
 
 
+def imap_configured() -> bool:
+    settings = imap_settings()
+    host, user, password = (settings[key].casefold() for key in
+                            ("IMAP_HOST", "IMAP_USER", "IMAP_APP_PASSWORD"))
+    placeholders = {"example", "changeme", "replace_me"}
+    return bool(host and user and password and all(
+        value not in placeholders and not value.startswith(("your_", "your-"))
+        for value in (user, password)
+    ) and not re.fullmatch(r"x{4,}", re.sub(r"[\s_-]", "", password)))
+
+
+def mail_mode() -> str:
+    configured = os.getenv("MAIL_MODE")
+    if configured is None:
+        configured = dotenv_values(_ENV_FILE).get("MAIL_MODE")
+    mode = (configured or "").strip().lower()
+    if mode and mode not in {"mock", "gmail"}:
+        raise ValueError("MAIL_MODE must be mock or gmail")
+    return mode or ("gmail" if imap_configured() else "mock")
+
+
 def load_monitor_env(load: Callable) -> None:
-    file_settings = [name for name in IMAP_SETTINGS if name not in os.environ]
+    file_settings = [name for name in (*IMAP_SETTINGS, "MAIL_MODE") if name not in os.environ]
     try:
         load()
     finally:
@@ -159,6 +180,24 @@ def load_local_file(path: str | Path) -> RawEmail:
     )
 
 
+def parse_mailbox_email(content: bytes) -> RawEmail:
+    try:
+        return _parse_email(content)
+    except (PyPdfError, ValueError, TypeError, NotImplementedError):
+        header = BytesParser(policy=policy.default).parsebytes(content, headersonly=True)
+        return RawEmail(message_id=str(header.get("Message-ID", "")).strip() or _file_id(content),
+                        sender="", subject="", body="",
+                        ingest_error="Unreadable email or attachment. Inspect the original message.")
+
+
+def fetch_unread_mail(*, is_processed: Callable[[str], bool] | None = None) -> list[RawEmail]:
+    if mail_mode() == "mock":
+        from src.mock_mail import fetch_unread_mock_emails
+
+        return fetch_unread_mock_emails(is_processed=is_processed)
+    return fetch_unread_bills_imap(is_processed=is_processed)
+
+
 def _require_ok(status: str, operation: str) -> None:
     if status != "OK":
         raise IMAPFailure(f"IMAP {operation} failed")
@@ -189,11 +228,9 @@ def fetch_unread_bills_imap(
                 if message_id and is_processed(message_id):
                     continue
             content = _fetch_bytes(connection, uid, "(BODY.PEEK[])")
-            try:
-                bill = _parse_email(content)
-            except (PyPdfError, ValueError, TypeError, NotImplementedError):
-                bill = RawEmail(message_id=message_id or _file_id(content), sender="", subject="", body="",
-                                ingest_error="Unreadable email or attachment. Inspect the original message.")
+            bill = parse_mailbox_email(content)
+            if message_id and bill.ingest_error:
+                bill.message_id = message_id
             if is_processed and is_processed(bill.message_id):
                 continue
             bills.append(bill)

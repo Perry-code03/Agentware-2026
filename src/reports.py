@@ -5,6 +5,8 @@ import sqlite3
 from contextlib import closing
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Literal
+from urllib.parse import quote
 
 from pydantic import Field
 
@@ -21,7 +23,7 @@ CREATE TABLE IF NOT EXISTS bill_reports (
 class BillDetails(StrictRecord):
     vendor: str
     plan_name: str | None
-    amount: float
+    amount: float | None
     currency: str
     billing_cycle: str
     renewal_date: date | None = None
@@ -67,15 +69,25 @@ class BillReport(StrictRecord):
     security_report: SecurityReport = Field(default_factory=SecurityReport)
     actions_taken: ActionsTaken = Field(default_factory=ActionsTaken)
     trace_file: str | None = None
+    status: Literal["COMPLETED", "BLOCKED", "FAILED"] = "COMPLETED"
+    blocked_stage: str | None = None
+    blocked_reason: str | None = None
+    llm_used: bool = False
+    llm_model: str = "None (Local Fallback)"
+    tokens_used: int = 0
+    cost_usd: float = 0
+    is_unknown_vendor: bool = False
+    note: str | None = None
 
 
 def build_report(
-    bill: BillRecord, flags: list[str], previous: float | None, events: list[dict], trace: Path,
+    bill: BillRecord | None, flags: list[str], previous: float | None, events: list[dict], trace: Path,
+    **outcome,
 ) -> BillReport:
     warnings, blocks, offers = [], [], []
     actions = ActionsTaken()
     for event in events:
-        if event["state"] == "FIREWALL_SCAN":
+        if event["state"] in {"FIREWALL_SCAN", "BILL_MATH_AUDIT"}:
             warnings.extend(event.get("security_warnings", []))
         verdict = event.get("policy_verdict")
         if verdict in {"BLOCK", "DRAFT_ONLY"}:
@@ -90,31 +102,34 @@ def build_report(
             actions.reminder_filename = Path(event["reminder_path"]).name
         if event.get("alert_sent"):
             actions.alert_sent = True
-    if not actions.draft_body and "UNKNOWN_VENDOR_REVIEW" in blocks:
-        actions.gmail_draft_status = "BLOCKED"
-    due = bill.trial_end_date if bill.is_free_trial else None
+    due = bill.trial_end_date if bill and bill.is_free_trial else None
+    details = (BillDetails.model_validate(bill.model_dump(include=set(BillDetails.model_fields)))
+               if bill else BillDetails(vendor="Unidentified bill", plan_name=None, amount=None,
+                                         currency="", billing_cycle=""))
     return BillReport(
-        bill=BillDetails.model_validate(bill.model_dump(include=set(BillDetails.model_fields))),
+        bill=details,
         anomalies=Anomalies(
             price_hike_pct=round((bill.amount - previous) / previous * 100, 2)
-            if previous and bill.amount > previous else None,
+            if bill and previous and bill.amount > previous else None,
             previous_amount=previous, duplicate_flag="DUPLICATE_CHARGE" in flags,
             trial_days_left=(due - datetime.now(UTC).date()).days if due else None, flags=flags,
         ),
         cheaper_plans=offers,
         security_report=SecurityReport(firewall_warnings=warnings, redacted_count=len(warnings),
                                        policy_blocks=list(dict.fromkeys(blocks))),
-        actions_taken=actions, trace_file=str(trace),
+        actions_taken=actions, trace_file=str(trace), **outcome,
     )
 
 
-def save_report(db: Path, message_id: str, run_id: str, report: BillReport) -> None:
+def save_report(db: Path, message_id: str, run_id: str, report: BillReport, *, complete: bool = False) -> None:
     with closing(sqlite3.connect(db)) as connection, connection:
         connection.execute(
             "INSERT INTO bill_reports (message_id,run_id,payload) VALUES (?,?,?) "
             "ON CONFLICT(message_id) DO UPDATE SET run_id=excluded.run_id,payload=excluded.payload",
             (message_id, run_id, report.model_dump_json()),
         )
+        if complete:
+            connection.execute("DELETE FROM bill_followups WHERE message_id=?", (message_id,))
 
 
 def mark_alert_sent(db: Path, run_id: str) -> None:
@@ -135,7 +150,7 @@ def recent_reports(*databases: Path) -> list[dict]:
             entries.extend(_read_reports(db))
     unique = {}
     for created_at, message_id, report in sorted(entries, key=lambda entry: entry[0], reverse=True):
-        unique.setdefault(message_id, {"id": message_id, "created_at": created_at, **report})
+        unique.setdefault(message_id, _report_payload(message_id, created_at, report))
     return list(unique.values())[:30]
 
 
@@ -153,7 +168,13 @@ def _read_reports(db: Path) -> list[tuple]:
             f"SELECT b.*, {payload}, {approval} FROM bills b {join} "
             "WHERE b.message_id NOT LIKE 'seed:%' ORDER BY b.created_at DESC, b.id DESC LIMIT 30"
         ).fetchall()
-    reports = []
+        standalone = connection.execute(
+            "SELECT p.processed_at, r.message_id, r.payload FROM bill_reports r "
+            "JOIN processed_messages p USING(message_id) LEFT JOIN bills b USING(message_id) "
+            "WHERE b.message_id IS NULL ORDER BY p.processed_at DESC LIMIT 30"
+        ).fetchall() if join else []
+    reports = [(row["processed_at"], row["message_id"],
+                BillReport.model_validate_json(row["payload"]).model_dump(mode="json")) for row in standalone]
     for row in rows:
         if row["payload"]:
             report = BillReport.model_validate_json(row["payload"])
@@ -169,3 +190,32 @@ def _read_reports(db: Path) -> list[tuple]:
             report.actions_taken.gmail_draft_status = row["approval_status"]
         reports.append((row["created_at"], row["message_id"], report.model_dump(mode="json")))
     return reports
+
+
+def _report_payload(message_id: str, created_at: str, report: dict) -> dict:
+    filename = report["actions_taken"]["reminder_filename"]
+    return {"id": message_id, "created_at": created_at, **report,
+            "reminder_url": "/reminders/" + quote(filename, safe="") if filename else None}
+
+
+def latest_run_report(run_id: str, *databases: Path) -> dict | None:
+    newest = None
+    for db in databases:
+        if not db.is_file():
+            continue
+        with closing(sqlite3.connect(db)) as connection:
+            if not connection.execute("SELECT 1 FROM sqlite_master WHERE name='bill_reports'").fetchone():
+                continue
+            row = connection.execute(
+                "SELECT r.message_id, p.processed_at, r.payload FROM bill_reports r "
+                "JOIN processed_messages p USING(message_id) WHERE r.run_id=? "
+                "ORDER BY p.processed_at DESC LIMIT 1",
+                (run_id,),
+            ).fetchone()
+        if row and (newest is None or row[1] > newest[1]):
+            newest = row
+    if newest:
+        message_id, created_at, payload = newest
+        report = BillReport.model_validate_json(payload).model_dump(mode="json")
+        return _report_payload(message_id, created_at, report)
+    return None

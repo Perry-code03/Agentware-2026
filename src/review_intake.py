@@ -3,7 +3,7 @@
 import re
 from decimal import Decimal
 
-from src.firewall import sanitize_bill_text
+from src.firewall import has_malicious_content, sanitize_bill_text
 from src.money import AMOUNT, parse_amount
 from src.statement import audit_csv_statement
 from src.transcript_review import summarize_claim
@@ -59,7 +59,7 @@ def prepare_document(agent, email, count):
     if email.html_scan_body:
         _, html_warnings = sanitize_bill_text(email.html_scan_body, is_html=True)
         warnings.extend(html_warnings)
-    if email.vision_path:
+    if email.vision_path and not has_malicious_content(warnings):
         if agent.offline_extraction:
             agent._event("VISION_SKIPPED", "Gemini vision is required for this image or scanned PDF. "
                         "Enable LLM_API_KEY or provide a text-based bill.")
@@ -74,6 +74,8 @@ def prepare_document(agent, email, count):
         attachment, attachment_warnings = sanitize_bill_text(email.attachment_text, is_html=False)
         clean += "\n" + attachment
         warnings.extend(attachment_warnings)
+    malicious = has_malicious_content(warnings)
     agent._event("FIREWALL_SCAN", f"{len(warnings)} warning(s)", security_warnings=warnings,
-                policy_verdict="REDACTED" if warnings else None)
+                policy_verdict="BLOCK" if malicious else "REDACTED" if warnings else None,
+                **({"rule_triggered": "MALICIOUS_BILL_CONTENT"} if malicious else {}))
     return clean, warnings

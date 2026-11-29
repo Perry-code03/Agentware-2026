@@ -49,6 +49,8 @@ class RunSupervisor:
         self.traces = traces
         self.reminders = reminders
         self.kill_flag = kill_flag
+        self.mail_source: str | None = None
+        self.resetting = False
         self.current: Run | None = None
         self.visible: Run | None = None
         self.actions: set[asyncio.Task] = set()
@@ -66,13 +68,13 @@ class RunSupervisor:
 
     @property
     def paused(self) -> bool:
-        return stopped(self.kill_flag)
+        return self.resetting or stopped(self.kill_flag)
 
     def start(
         self, path: Path | None = None, *, offline_extraction: bool = False,
         local_actions_only: bool = False, temporary: TemporaryDirectory | None = None,
         isolated_db: bool = True, telegram_file_id: str | None = None, notify_webhook: bool = True,
-        background_poll: bool = False,
+        background_poll: bool = False, mail_source: str | None = None,
     ) -> Run:
         if self.paused:
             raise RuntimeError("BillGuard is paused. Resume intake before starting a run.")
@@ -81,6 +83,8 @@ class RunSupervisor:
         run = Run(Trace(self.traces))
         worker_args = {
             "path": str(path.resolve()) if path else None,
+            "mail_source": mail_source or self.mail_source,
+            "vendor_db": str(self.db.resolve()) if temporary and isolated_db and self.db.is_file() else None,
             "db": str((self.upload_db if temporary and isolated_db else self.db).resolve()),
             "trace_dir": str(self.traces.resolve()), "reminder_dir": str(self.reminders.resolve()),
             "kill_flag": str(self.kill_flag.resolve()), "run_id": run.trace.run_id,
@@ -131,7 +135,7 @@ class RunSupervisor:
                     t0 = monotonic()
                     await self._terminate_tree(process)
                     elapsed_ms = round((monotonic() - t0) * 1000, 1)
-                    self._log_kill(run, stopped_in_ms=elapsed_ms)
+                    self._log_kill(run, stopped_in_ms=elapsed_ms, db=Path(arguments["db"]))
                     return 130
                 if background_poll and self.visible is not run:
                     offset = self._publish_if_found(run, offset)
@@ -153,7 +157,7 @@ class RunSupervisor:
             if process is not None:
                 await self._terminate_tree(process)
             elapsed_ms = round((monotonic() - t0) * 1000, 1)
-            self._log_kill(run, stopped_in_ms=elapsed_ms)
+            self._log_kill(run, stopped_in_ms=elapsed_ms, db=Path(arguments["db"]))
             raise
         except OSError:
             run.trace.append("FAILED", "Could not start or stop the bill worker")
@@ -165,7 +169,7 @@ class RunSupervisor:
     def _publish_if_found(self, run: Run, offset: int) -> int:
         while batch := read_events(run.trace.path, offset):
             offset = batch[-1][0]
-            if any(event.get("bill") for _, event in batch):
+            if any(event.get("bill") or event["state"] == "BILL_BLOCKED" for _, event in batch):
                 self.visible = run
                 break
         return offset
@@ -190,7 +194,7 @@ class RunSupervisor:
             await asyncio.sleep(_POLL_INTERVAL)
 
     @staticmethod
-    def _log_kill(run: Run, *, stopped_in_ms: float | None = None) -> None:
+    def _log_kill(run: Run, *, stopped_in_ms: float | None = None, db: Path | None = None) -> None:
         last = last_event(run.trace.path)
         if last.get("state") != "KILLED":
             interrupted = last.get("state", "PRE_START")
@@ -210,4 +214,8 @@ class RunSupervisor:
                 tokens_used=last.get("tokens_used", 0),
                 cost_usd=last.get("cost_usd", 0),
             )
+            if db and db.is_file():
+                from src.bill_outcome import persist_interrupted_bill
+
+                persist_interrupted_bill(db, run.trace, interrupted)
             print(f"KILLED: {detail}", flush=True)

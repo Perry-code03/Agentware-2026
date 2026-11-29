@@ -90,7 +90,7 @@ def test_daemon_archives_bill_and_queues_unknown_vendor(runner, tmp_path):
     incoming = tmp_path / "incoming"
     incoming.mkdir()
     pending = incoming / "bill.eml"
-    _old_file(pending, "Subject: Example\n\nVendor: Example Utility\nTotal Due: INR 100\n")
+    _old_file(pending, "Subject: Example\n\nVendor: Unlisted Utility\nTotal Due: INR 100\n")
     Ledger(runner.db).preferences.save_rules(BudgetRules(monthly_budget_cap=50))
     archive = incoming / "processed" / pending.name
     with TestClient(create_app(runner, incoming=incoming), base_url="http://localhost") as client:

@@ -1,6 +1,6 @@
 """Deterministic authorization checks for BillGuard operations."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from decimal import Decimal, InvalidOperation
 from typing import Final
 
@@ -25,6 +25,7 @@ _ALLOWED_ACTIONS = frozenset({
     "telegram_poll", "telegram_download", "telegram_reply",
     "check_bill_history", "queue_human_approval", "save_budget_rules",
     "resolve_human_approval", "export_approval_draft", "archive_processed_bill",
+    "append_test_bill", "inject_test_email", "reset_records", "allow_vendor",
 })
 
 
@@ -35,10 +36,16 @@ class PolicyViolation(RuntimeError):
 
 
 class PolicyEngine:
-    def __init__(self, allowed_vendors: Iterable[str] = ()) -> None:
+    def __init__(self, allowed_vendors: Iterable[str] = (), *,
+                 vendor_lookup: Callable[[str], bool] | None = None) -> None:
+        self.vendor_lookup = vendor_lookup
         self.allowed_vendors = frozenset(
             vendor.strip().casefold() for vendor in allowed_vendors if vendor.strip()
         )
+
+    def is_vendor_allowed(self, vendor: str) -> bool:
+        return (self.vendor_lookup(vendor) if self.vendor_lookup
+                else vendor.strip().casefold() in self.allowed_vendors)
 
     def check_action(
         self,
@@ -58,7 +65,7 @@ class PolicyEngine:
         if action not in _ALLOWED_ACTIONS and action not in _VENDOR_ACTIONS:
             raise PolicyViolation("UNKNOWN_ACTION")
         if action in _VENDOR_ACTIONS:
-            if not vendor or vendor.strip().casefold() not in self.allowed_vendors:
+            if not vendor or not self.is_vendor_allowed(vendor):
                 raise PolicyViolation("UNKNOWN_VENDOR_REVIEW")
         if action == "save_gmail_draft":
             if mailbox != GMAIL_DRAFTS:

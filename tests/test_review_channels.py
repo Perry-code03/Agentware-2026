@@ -53,7 +53,8 @@ def test_pause_survives_restart_and_resume(runner, tmp_path):
         assert client.get("/controls").json()["paused"]
         assert client.post("/watcher/resume").json() == {"paused": False}
         assert client.post("/run/upload?filename=x.txt", content=b"Vendor: Example\nTotal Due: INR 20").status_code == 202
-        assert _events(client)[-1] == {"exit_code": 0}
+        done = _events(client)[-1]
+        assert done["exit_code"] == 0 and done["report"]["status"] == "COMPLETED"
 
 
 def test_kill_interrupts_approved_gmail_append(runner, tmp_path, monkeypatch):

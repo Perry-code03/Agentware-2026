@@ -23,7 +23,7 @@ async def resolve_approval(runner, db: Path, identifier: int, approve: bool, dra
             reply = Path(directory) / "result.json"
             kwargs = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
                       if os.name == "nt" else {"start_new_session": True})
-            arguments = [str(db), identifier, approve, str(drafts), str(runner.traces)]
+            arguments = [str(db), identifier, approve, str(drafts), str(runner.traces), runner.mail_source]
             process = subprocess.Popen(
                 [sys.executable, "-c", _BOOTSTRAP, str(Path(__file__).resolve().parents[1]),
                  str(reply), json.dumps(arguments)], stdin=subprocess.DEVNULL, **kwargs,
@@ -69,7 +69,9 @@ def main() -> None:
 
     load_dotenv()
     filename, payload = sys.argv[1:]
-    db, identifier, approve, drafts, traces = json.loads(payload)
+    db, identifier, approve, drafts, traces, mail_source = json.loads(payload)
+    if mail_source:
+        os.environ["MAIL_MODE"] = mail_source
     try:
         result = Ledger(db).preferences.resolve(identifier, approve, Path(drafts), Path(traces))
     except LookupError:

@@ -2,7 +2,6 @@
 
 import asyncio
 import logging
-import re
 import time
 from pathlib import Path
 from uuid import uuid4
@@ -10,7 +9,8 @@ from uuid import uuid4
 from src.audit import last_event, read_events
 from src.policy import PolicyEngine
 from src.supervisor import Run, RunSupervisor
-from src.watcher import imap_settings
+from src.mock_mail import has_unseen_mock
+from src.watcher import imap_configured, mail_mode
 
 _LOG = logging.getLogger(__name__)
 _SUFFIXES = {".pdf", ".eml", ".txt", ".html", ".htm", ".csv", ".png", ".jpg", ".jpeg", ".webp"}
@@ -30,8 +30,8 @@ class BillDaemon:
             started = time.monotonic()
             try:
                 await self.tick()
-            except OSError:
-                _LOG.warning("Could not read or archive an incoming bill")
+            except (OSError, ValueError) as error:
+                _LOG.warning("Background intake could not run: %s", type(error).__name__)
             try:
                 await asyncio.wait_for(closing.wait(), max(0, self.interval - (time.monotonic() - started)))
             except TimeoutError:
@@ -73,7 +73,8 @@ class BillDaemon:
                 if not last_event(run.trace.path).get("retryable") or self.retries[key] >= 3:
                     self.attempted[path] = signature
             return
-        if imap_configured():
+        mode = getattr(self.runner, "mail_source", None) or mail_mode()
+        if (mode == "gmail" and imap_configured()) or (mode == "mock" and has_unseen_mock()):
             run = self.runner.start(background_poll=True)
             status = await asyncio.shield(run.task)
             if status not in (0, 130) and self.runner.visible is not run:
@@ -97,25 +98,11 @@ class BillDaemon:
             path.rename(target)
 
 
-def imap_configured() -> bool:
-    settings = imap_settings()
-    host = settings["IMAP_HOST"]
-    user = settings["IMAP_USER"].casefold()
-    password = settings["IMAP_APP_PASSWORD"].casefold()
-    if not (host and user and password):
-        return False
-    if user.startswith(("your_", "your-")) or user in {"example", "changeme", "replace_me"}:
-        return False
-    if password.startswith(("your_", "your-")) or password in {"changeme", "replace_me"}:
-        return False
-    return re.fullmatch(r"x{4,}", re.sub(r"[\s_-]", "", password)) is None
-
-
 def _processed(run: Run) -> bool:
     offset = 0
     while batch := read_events(run.trace.path, offset):
         offset = batch[-1][0]
-        if any(event.get("bill") or event["state"] in {"DOCUMENT_REVIEW"}
+        if any(event.get("bill") or event["state"] in {"DOCUMENT_REVIEW", "BILL_BLOCKED"}
                or event["detail"] == "Message already recorded" for _, event in batch):
             return True
     return False

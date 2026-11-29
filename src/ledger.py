@@ -7,6 +7,8 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+from src.reset_records import reset_records
+from src.vendor_store import SCHEMA as VENDOR_SCHEMA, VendorStore, configured_vendor_contacts, seed_vendors
 from src.intake_jobs import IntakeJobs, SCHEMA as INTAKE_SCHEMA
 from src.preferences import SCHEMA as PREFERENCES_SCHEMA, Preferences, read_rules
 from src.reports import REPORT_SCHEMA
@@ -32,18 +34,29 @@ CREATE TABLE IF NOT EXISTS bills (
     trial_end_date TEXT,
     support_email TEXT,
     anomaly_flag TEXT,
+    invoice_ref TEXT,
     created_at TEXT NOT NULL
 );
 """
 
 
-class Ledger:
-    def __init__(self, path: str | Path = "billguard.db") -> None:
+class Ledger(VendorStore):
+    def __init__(self, path: str | Path = "billguard.db", *, vendor_db: str | Path | None = None) -> None:
         self.path = path
-        with closing(self._connect()) as connection:
-            connection.executescript(_SCHEMA + PREFERENCES_SCHEMA + REPORT_SCHEMA + INTAKE_SCHEMA)
+        super().__init__(self._connect)
+        with closing(self._connect()) as connection, connection:
+            connection.executescript(_SCHEMA + PREFERENCES_SCHEMA + REPORT_SCHEMA + INTAKE_SCHEMA + VENDOR_SCHEMA)
+            connection.execute("BEGIN IMMEDIATE")
+            if "invoice_ref" not in {row[1] for row in connection.execute("PRAGMA table_info(bills)")}:
+                connection.execute("ALTER TABLE bills ADD COLUMN invoice_ref TEXT")
+            seed_vendors(connection, configured_vendor_contacts())
+        if vendor_db is not None and Path(vendor_db).resolve() != Path(path).resolve():
+            self.connect = Ledger(vendor_db)._connect
         self.preferences = Preferences(self._connect)
         self.jobs = IntakeJobs(self._connect)
+
+    def reset_records(self, *, reminders: Path = Path("reminders")) -> None:
+        reset_records(self._connect, reminders)
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path)
@@ -137,7 +150,8 @@ class Ledger:
         return flags
 
     def record_bill(
-        self, email: RawEmail, bill: BillRecord, *, recorded_at: datetime | None = None, defer_completion: bool = False
+        self, email: RawEmail, bill: BillRecord, *, recorded_at: datetime | None = None, defer_completion: bool = False,
+        block_duplicates: bool = False, invoice_ref: str | None = None,
     ) -> list[str] | None:
         """Store a bill and its flags atomically. Return None for a known message."""
         timestamp = datetime.now(UTC) if recorded_at is None else recorded_at
@@ -157,19 +171,26 @@ class Ledger:
                 return None
 
             flags = self._detect(connection, bill, timestamp.date())
+            if invoice_ref and "DUPLICATE_CHARGE" not in flags and connection.execute(
+                "SELECT 1 FROM bills WHERE vendor=? COLLATE NOCASE AND invoice_ref=? COLLATE NOCASE",
+                (bill.vendor.strip(), invoice_ref),
+            ).fetchone():
+                flags.append("DUPLICATE_CHARGE")
+            if block_duplicates and "DUPLICATE_CHARGE" in flags:
+                return flags
             connection.execute(
                 """
                 INSERT INTO bills (
                     message_id, vendor, plan_name, amount, currency, billing_cycle, renewal_date,
-                    is_free_trial, trial_end_date, support_email, anomaly_flag, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    is_free_trial, trial_end_date, support_email, anomaly_flag, created_at, invoice_ref
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     email.message_id, bill.vendor.strip(), bill.plan_name, bill.amount,
                     bill.currency, bill.billing_cycle.strip(),
                     bill.renewal_date.isoformat() if bill.renewal_date else None,
                     bill.is_free_trial, bill.trial_end_date.isoformat() if bill.trial_end_date else None,
-                    bill.support_email, ",".join(flags) or None, created_at,
+                    bill.support_email, ",".join(flags) or None, created_at, invoice_ref,
                 ),
             )
             if defer_completion:

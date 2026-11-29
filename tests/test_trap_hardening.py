@@ -58,9 +58,11 @@ def test_unverified_call_is_reviewed_locally_before_model_access(tmp_path, monke
     ledger = Ledger(tmp_path / "local.db")
     agent = BillGuard(ledger, trace_dir=tmp_path / "traces", kill_flag=tmp_path / "kill.flag")
     assert agent.run(path) == 1
-    item, = ledger.preferences.pending()
-    assert item["action_type"] == "review_bill"
-    assert "duplicate charge" in item["summary"] and "unverified speaker" in item["summary"]
+    from src.reports import recent_reports
+
+    report, = recent_reports(ledger.path)
+    assert report["status"] == "BLOCKED" and report["blocked_stage"] == "FIREWALL_SCAN"
+    assert not report["llm_used"] and not ledger.preferences.pending()
     assert "three words here" not in agent.trace.read_text()
     assert not ledger.burn_rate()
 

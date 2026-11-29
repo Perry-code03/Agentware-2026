@@ -12,6 +12,7 @@ from src.firewall import scrub_outbound_text
 from src.ledger import read_burn
 from src.reports import mark_alert_sent
 from src.supervisor import Run, RunSupervisor
+from src.telegram_allowlist import TelegramAllowlist
 from src.telegram_api import TelegramAPI, TelegramError, client
 from src.upload import BILL_TYPES, MAX_BILL_BYTES
 
@@ -24,16 +25,19 @@ class TelegramBot:
         self.chat_id = chat_id
         self.runner = runner
         self.delivery: asyncio.Task | None = None
+        self.allowlist = TelegramAllowlist(api, chat_id, runner)
 
-    async def _reply(self, text: str) -> None:
+    async def _reply(self, text: str, keyboard: dict | None = None) -> None:
         text, _ = scrub_outbound_text(text)
         while text:
             end = len(text) if len(text) <= 1900 else text.rfind("\n", 0, 1900)
             end = end if end > 0 else 1900
-            await self.api.call("sendMessage", data={
-                "chat_id": self.chat_id, "text": text[:end],
-                "link_preview_options": {"is_disabled": True},
-            })
+            data = {"chat_id": self.chat_id, "text": text[:end],
+                    "link_preview_options": {"is_disabled": True}}
+            if keyboard:
+                data["reply_markup"] = keyboard
+                keyboard = None
+            await self.api.call("sendMessage", data=data)
             text = text[end:].lstrip("\n")
 
     async def poll(self) -> None:
@@ -42,7 +46,7 @@ class TelegramBot:
             while True:
                 try:
                     updates = await self.api.call(
-                        "getUpdates", data={"offset": offset, "timeout": 25, "allowed_updates": ["message"]},
+                        "getUpdates", data={"offset": offset, "timeout": 25, "allowed_updates": ["message", "callback_query"]},
                     )
                     if not isinstance(updates, list):
                         raise TelegramError("Invalid Telegram updates response")
@@ -55,7 +59,10 @@ class TelegramBot:
                 for update in updates:
                     offset = max(offset, update["update_id"] + 1)
                     try:
-                        await self.handle(update.get("message") or {})
+                        if query := update.get("callback_query"):
+                            await self.allowlist.handle(query, self._reply)
+                        else:
+                            await self.handle(update.get("message") or {})
                     except (TelegramError, OSError) as error:
                         _LOG.warning("Telegram update handling failed: %s", type(error).__name__)
         finally:
@@ -149,7 +156,10 @@ class TelegramBot:
             if self.runner.paused:
                 return
             message, reminder = _result(events, status)
-            await self._reply(message)
+            notice, keyboard = await self.allowlist.for_run(run.trace.run_id) if status == 0 else ("", None)
+            if notice:
+                message += f"\n{notice}"
+            await self._reply(message, keyboard)
             if status == 0 and any(event.get("bill") for event in events):
                 await asyncio.to_thread(mark_alert_sent, self.runner.db, run.trace.run_id)
             if reminder:
@@ -172,11 +182,14 @@ def _delivery_event(run: Run, events: list[dict], detail: str) -> None:
 
 def _result(events: list[dict], status: int) -> tuple[str, str | None]:
     parts = []
+    blocked = next((event for event in reversed(events) if event["state"] == "BILL_BLOCKED"), None)
     if status == 130:
         parts.append("BillGuard run stopped by the Kill Switch.")
     elif status:
         failure = next((event["detail"] for event in reversed(events) if event["state"] == "FAILED"), "")
         parts.append(f"BillGuard could not finish. {failure}".strip())
+    elif blocked:
+        parts.append(f"Bill blocked at {blocked['blocked_stage']}.")
     else:
         summary = next((event["detail"] for event in events if "pricing_sources" in event), None)
         skipped = next((event["detail"] for event in events if event["state"] == "VISION_SKIPPED"), None)
@@ -193,7 +206,7 @@ def _result(events: list[dict], status: int) -> tuple[str, str | None]:
         if event.get("policy_verdict") == "BLOCK":
             parts.append(f"BLOCK: {event.get('rule_triggered') or event['detail']}")
     reminder = next((event["reminder_path"] for event in events if "reminder_path" in event), None)
-    return "\n".join(dict.fromkeys(parts)), reminder if status == 0 else None
+    return "\n".join(dict.fromkeys(parts)), reminder if status == 0 and not blocked else None
 
 
 def start_telegram(runner: RunSupervisor) -> asyncio.Task | None:

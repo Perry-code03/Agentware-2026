@@ -1,7 +1,6 @@
 """SQLite storage for budget settings, cryptographically bound approvals, and savings."""
 
 import imaplib
-import os
 import sqlite3
 from collections.abc import Callable
 from contextlib import closing
@@ -13,6 +12,7 @@ from pathlib import Path
 from pydantic import Field
 
 from src.actions import save_gmail_draft
+from src.vendor_store import VendorStore
 from src.audit import Trace, last_event
 from src.draft_export import export_draft
 from src.firewall import scrub_outbound_text
@@ -25,6 +25,7 @@ class BudgetRules(StrictRecord):
     hike_alert_pct: float = Field(default=10.0, ge=0, le=1000)
     trial_alert_days: int = Field(default=5, ge=0, le=365)
     min_annual_savings: float = Field(default=1000.0, ge=0, le=1e9)
+    auto_popup_enabled: bool = True
 
 
 SCHEMA = """
@@ -33,7 +34,8 @@ CREATE TABLE IF NOT EXISTS user_rules (
     monthly_budget_cap REAL NOT NULL DEFAULT 3000.0,
     hike_alert_pct REAL NOT NULL DEFAULT 10.0,
     trial_alert_days INTEGER NOT NULL DEFAULT 5,
-    min_annual_savings REAL NOT NULL DEFAULT 1000.0
+    min_annual_savings REAL NOT NULL DEFAULT 1000.0,
+    auto_popup_enabled INTEGER NOT NULL DEFAULT 1
 );
 INSERT OR IGNORE INTO user_rules (id) VALUES (1);
 CREATE TABLE IF NOT EXISTS pending_approvals (
@@ -66,12 +68,12 @@ def _ensure_payload_hash_column(connection: sqlite3.Connection) -> None:
 
 def read_rules(connection: sqlite3.Connection) -> BudgetRules:
     row = connection.execute(
-        "SELECT monthly_budget_cap, hike_alert_pct, trial_alert_days, min_annual_savings "
+        "SELECT monthly_budget_cap, hike_alert_pct, trial_alert_days, min_annual_savings, auto_popup_enabled "
         "FROM user_rules WHERE id = 1"
     ).fetchone()
     return BudgetRules(
         monthly_budget_cap=row[0], hike_alert_pct=row[1],
-        trial_alert_days=row[2], min_annual_savings=row[3],
+        trial_alert_days=row[2], min_annual_savings=row[3], auto_popup_enabled=bool(row[4]),
     )
 
 
@@ -81,6 +83,9 @@ class Preferences:
         with closing(self.connect()) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
             _ensure_payload_hash_column(connection)
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(user_rules)")}
+            if "auto_popup_enabled" not in columns:
+                connection.execute("ALTER TABLE user_rules ADD COLUMN auto_popup_enabled INTEGER NOT NULL DEFAULT 1")
 
     def rules(self) -> BudgetRules:
         with closing(self.connect()) as connection:
@@ -91,10 +96,10 @@ class Preferences:
         with closing(self.connect()) as connection, connection:
             connection.execute(
                 "UPDATE user_rules SET monthly_budget_cap=:monthly_budget_cap, hike_alert_pct=:hike_alert_pct, "
-                "trial_alert_days=:trial_alert_days, min_annual_savings=:min_annual_savings WHERE id=1",
-                rules.model_dump(),
+                "trial_alert_days=:trial_alert_days, min_annual_savings=:min_annual_savings, auto_popup_enabled=COALESCE(:auto_popup_enabled, auto_popup_enabled) WHERE id=1",
+                {**rules.model_dump(), "auto_popup_enabled": rules.model_dump(exclude_unset=True).get("auto_popup_enabled")},
             )
-        return rules
+            return read_rules(connection)
 
     def hold(
         self, run_id: str, message_id: str, vendor: str, action_type: str, summary: str,
@@ -157,12 +162,13 @@ class Preferences:
                 payload_sha256=stored_hash or None,
                 tokens_used=latest.get("tokens_used", 0), cost_usd=latest.get("cost_usd", 0),
             )
-        gmail_appended = _append_approved_draft(item, trace, latest) if export else False
+        draft_mailbox = _append_approved_draft(item, trace, latest, VendorStore(self.connect)) if export else None
         return {
             "id": identifier,
             "status": status,
             "draft": export.name if export else None,
-            "gmail_draft_appended": gmail_appended,
+            "gmail_draft_appended": draft_mailbox == "gmail",
+            "mock_draft_saved": draft_mailbox == "mock",
         }
 
     def record_savings(self, message_id: str, annual: float) -> None:
@@ -194,19 +200,24 @@ class Preferences:
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
-def _append_approved_draft(item, trace, latest) -> bool:
-    if not all(os.getenv(name) for name in ("IMAP_HOST", "IMAP_USER", "IMAP_APP_PASSWORD")):
-        return False
+def _append_approved_draft(item, trace, latest, vendors: VendorStore) -> str | None:
+    from src.watcher import imap_configured, mail_mode
+
+    mode = mail_mode()
+    if mode == "gmail" and not imap_configured():
+        return None
+    if mode == "mock" and vendors.vendor_support_email(item["vendor"]) != item["recipient"]:
+        return None
     trace.append("GMAIL_DRAFT_ATTEMPT", "Gmail draft requested from the provider",
                  tokens_used=latest.get("tokens_used", 0), cost_usd=latest.get("cost_usd", 0))
     try:
         appended = save_gmail_draft(item["recipient"], "Request to review my subscription",
-                                    item["draft_body"], vendor=item["vendor"])
+                                    item["draft_body"], vendor=item["vendor"], vendors=vendors)
     except (PolicyViolation, OSError, imaplib.IMAP4.error, RuntimeError, ValueError):
         trace.append("GMAIL_DRAFT_FAILED", "Local draft is available for manual follow-up",
                      tokens_used=latest.get("tokens_used", 0), cost_usd=latest.get("cost_usd", 0))
-        return False
+        return None
     if appended:
-        trace.append("GMAIL_DRAFT_SAVED", "Draft stored in Gmail",
+        trace.append("GMAIL_DRAFT_SAVED", f"Draft stored in {mode} mailbox",
                      tokens_used=latest.get("tokens_used", 0), cost_usd=latest.get("cost_usd", 0))
-    return appended
+    return mode if appended else None

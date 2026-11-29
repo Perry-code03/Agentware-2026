@@ -14,6 +14,7 @@ def worker_main(payload: str) -> None:
 
     from src.agent import BillGuard
     from src.ledger import Ledger
+    from src.watcher import mail_mode
     from src.telegram_api import TelegramAPI, TelegramError, client
 
     args = json.loads(payload)
@@ -21,8 +22,11 @@ def worker_main(payload: str) -> None:
         args[key] = Path(args[key])
     path = args.pop("path")
     db = args.pop("db")
+    vendor_db = args.pop("vendor_db", None)
     file_id = args.pop("telegram_file_id")
     load_dotenv()
+    if source := args.pop("mail_source", None):
+        os.environ["MAIL_MODE"] = source
     try:
         if file_id:
             trace = Trace(args["trace_dir"], args["run_id"])
@@ -38,7 +42,9 @@ def worker_main(payload: str) -> None:
             except (TelegramError, OSError) as error:
                 trace.append("FAILED", str(error) if isinstance(error, TelegramError) else "Could not save Telegram file")
                 raise
-        BillGuard(Ledger(db), **args).run(path)
+        if path is None and mail_mode() == "mock":
+            args.update(offline_extraction=True, offline_pricing=True, notify_webhook=False)
+        BillGuard(Ledger(db, vendor_db=vendor_db), **args).run(path)
     except Exception as error:
         print(f"BillGuard stopped: {type(error).__name__}", file=sys.stderr, flush=True)
         raise SystemExit(1) from None

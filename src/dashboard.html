@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#10201d">
+<link rel="icon" href="data:,">
 <title>BillGuard · Watchtower</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,6 +29,42 @@ main{max-width:1640px;margin:0 auto;padding:30px clamp(20px,3vw,48px) 60px}.scre
 @media(max-width:760px){body{overflow-x:hidden}.sidebar .nav{width:100vw;left:0;right:auto}.topbar .crumb{max-width:calc(100vw - 210px);overflow:hidden;white-space:nowrap}.top-actions{position:fixed;top:67px;right:12px;z-index:40;margin:0}.page-head h1,.hero h2{max-width:100%;overflow-wrap:anywhere}.upload-zone{flex-wrap:wrap}.upload-zone .micro{font-size:8px;letter-spacing:.04em;overflow-wrap:anywhere}}
 @media(max-width:440px){.topbar{gap:8px}.top-actions{margin-left:auto}.kill{padding:8px 9px;font-size:9px}.page-head h1{font-size:clamp(30px,8vw,36px)}.hero h2{font-size:36px}}
 .metric-value.run-cost{font-size:19px;white-space:nowrap;letter-spacing:-.04em}
+.mail-source{display:flex;flex-wrap:wrap;gap:4px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--ink)}
+.mail-source button{border:0;border-radius:999px;background:transparent;color:var(--muted);padding:5px 10px;font-size:11px;font-weight:700}
+.mail-source button[aria-pressed="true"]{background:var(--cream);color:var(--ink)}
+.mail-warning{margin:0 0 10px;padding:8px 10px;border:1px solid var(--coral);border-radius:8px;background:#392e29;color:var(--coral-light);font-size:12px}
+.mail-events{max-height:8rem;overflow:auto;padding:0;list-style:none;margin:0}
+.mail-events:empty{display:none}
+.mock-buttons{display:flex;flex-wrap:wrap;gap:8px}
+.mock-feedback{margin:8px 0;min-height:1.55em;color:var(--ok);font-size:12px}
+.mock-feedback.error{color:var(--coral-light)}
+.mock-mailboxes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mock-box{background:var(--panel-soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.mock-box h3{margin:0 0 6px;font:700 17px var(--display)}
+.mock-list{list-style:none;margin:0;padding:0;max-height:15rem;overflow:auto;overflow-wrap:anywhere}
+.mock-list li{padding:8px 0;border-top:1px solid var(--line);font-size:12px}
+.mock-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.mock-list small{display:block;color:var(--muted)}
+.mock-list summary{cursor:pointer;font-weight:600}
+.mock-list pre{margin:8px 0 0;white-space:pre-wrap;font:inherit}
+@media(max-width:600px){.mock-mailboxes{grid-template-columns:1fr}}
+.clear-group{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.clear-group button{white-space:nowrap}
+.clear-group [hidden]{display:none}
+#clear-feedback:not(:empty){padding:8px 12px;border-bottom:1px solid var(--line);color:var(--coral-light);font-size:12px}
+.popup-setting{display:flex;align-items:center;gap:10px;margin:0 20px 16px;font-size:13px}
+.popup-setting input{accent-color:var(--coral);width:17px;height:17px}
+.report-dialog{color:var(--cream);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);width:min(880px,calc(100% - 24px));max-height:90vh;padding:0;overflow:auto;box-shadow:0 20px 80px #0008}
+.report-dialog::backdrop{background:#07110ecc}
+.dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.dialog-head h2{margin:0;font:700 24px var(--display)}
+.dialog-content{padding:12px 16px 16px}
+.report-outcome{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.halt-details{margin:0 0 10px;border:1px solid var(--coral);background:#392e29;border-radius:9px;padding:10px 12px;color:var(--coral-light);overflow-wrap:anywhere}
+.halt-details p{margin:3px 0}
+.vendor-trust{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 16px;padding:8px 10px;border-radius:8px;background:#392e29;color:var(--coral-light);font-size:12px}
+.vendor-trust.trusted{background:var(--panel-soft);color:var(--ok)}
+.vendor-feedback{flex-basis:100%}
 </style>
 </head>
 <body>
@@ -47,7 +84,12 @@ main{max-width:1640px;margin:0 auto;padding:30px clamp(20px,3vw,48px) 60px}.scre
   <div class="sidebar-foot">No payments · drafts wait for review</div>
 </aside>
 <div class="workspace">
-  <header class="topbar"><div class="crumb"><span>BillGuard</span><span>›</span><b id="crumb-current">Overview</b></div><div class="top-actions"><div class="run-state"><i id="top-dot" class="live-dot"></i><span id="top-state">READY</span></div><button id="resume" class="resume-top" type="button" hidden>Resume watcher</button><button id="kill" class="kill" type="button" disabled>KILL SWITCH</button></div></header>
+  <header class="topbar"><div class="crumb"><span>BillGuard</span><span>›</span><b id="crumb-current">Overview</b></div><div class="top-actions"><div class="run-state"><i id="top-dot" class="live-dot"></i><span id="top-state">READY</span></div><button id="resume" class="resume-top" type="button" hidden>Resume watcher</button><div class="clear-group">
+    <button id="clear-db" class="outline-btn" type="button">Clear DB</button>
+    <button id="confirm-clear" class="outline-btn" type="button" hidden>Confirm Clear?</button>
+    <button id="cancel-clear" class="outline-btn" type="button" hidden>Cancel</button>
+  </div><button id="kill" class="kill" type="button" disabled>KILL SWITCH</button></div></header>
+  <div id="clear-feedback" role="status"></div>
   <main>
     <section id="screen-overview" class="screen" aria-labelledby="overview-title">
       <div class="page-head"><div><div class="eyebrow">YOUR RECURRING BILLS, IN VIEW</div><h1 id="overview-title">A calmer way to <em>keep watch.</em></h1><p>BillGuard spots changes, finds alternatives, and holds any email draft for your review.</p></div></div>
@@ -62,16 +104,44 @@ main{max-width:1640px;margin:0 auto;padding:30px clamp(20px,3vw,48px) 60px}.scre
           <article class="metric"><span class="metric-label">Estimated run cost</span><strong id="cost" class="metric-value run-cost">$0.000000</strong><span class="metric-sub">USD · VISIBLE RUN TOTAL</span></article>
         </section>
         <section class="panel"><div class="panel-head"><h2>Run pulse</h2><span id="overview-run-id" class="micro">NO RUN SELECTED</span></div><div class="panel-body"><div id="overview-rail" class="event-rail" aria-label="Progress from received events"><div class="rail-empty">Run events will appear here.</div></div><div class="status-card"><i id="overview-dot" class="live-dot"></i><span id="overview-run-status" class="status-copy">Loading run status…</span></div></div></section>
+        <section class="panel" aria-labelledby="mock-title">
+          <div class="panel-head">
+            <h2 id="mock-title">Mock Gmail Sandbox</h2>
+            <div id="mail-source" class="mail-source" role="group" aria-label="Mail Source">
+              <button type="button" data-mode="mock" aria-pressed="false">Mock Gmail</button>
+              <button type="button" data-mode="gmail" aria-pressed="false">Real Gmail</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <p id="mail-warning" class="mail-warning" role="status" hidden></p>
+            <div id="mock-buttons" class="mock-buttons">
+              <button class="outline-btn" type="button" data-kind="hike">Send Hike Bill</button>
+              <button class="outline-btn" type="button" data-kind="trial">Send Trial Bill</button>
+              <button class="outline-btn" type="button" data-kind="normal">Send Normal Bill</button>
+              <button class="outline-btn" type="button" data-kind="duplicate">Send Duplicate</button>
+              <button class="outline-btn" type="button" data-kind="trap">Send Trap Bill</button>
+            </div>
+            <p id="mock-feedback" class="mock-feedback" role="status"></p>
+            <div class="mock-mailboxes">
+              <div class="mock-box"><h3>Mock Inbox</h3><ul id="mock-inbox" class="mock-list"><li>Loading inbox…</li></ul></div>
+              <div class="mock-box"><h3>Mock Drafts</h3><ul id="mock-drafts" class="mock-list"><li>Loading drafts…</li></ul></div>
+            </div>
+          </div>
+        </section>
         <section class="panel"><div class="panel-head"><h2>Latest bills</h2><a class="section-link" href="#reports">All reports ↗</a></div><div id="overview-bills" class="table-wrap"><p class="empty">Loading bill history…</p></div></section>
       </div>
     </section>
-    <section id="screen-live" class="screen" aria-labelledby="live-title"><div class="page-head"><div><div class="eyebrow">EVENTS AS THEY ARRIVE</div><h1 id="live-title">The run, <em>in motion.</em></h1><p>Progress follows the states emitted by this run. Tool inputs, results, policy verdicts, and warnings stay visible in the audit stream.</p></div><span id="live-run-id" class="micro">NO RUN SELECTED</span></div><section class="panel"><div class="panel-head"><h2>Pipeline progress</h2><span id="live-progress-label" class="micro">WAITING FOR EVENTS</span></div><div class="panel-body"><div id="live-rail" class="event-rail" aria-label="Progress from received events"><div class="rail-empty">Start a run to see its emitted states.</div></div></div></section><section class="panel" style="margin-top:16px"><div class="panel-head"><h2>Event log</h2><span id="event-count" class="micro">0 EVENTS</span></div><p id="empty-log" class="log-empty">No run events received yet.</p><ol id="log" class="events" aria-label="Run event log" aria-live="polite"></ol></section></section>
+    <section id="screen-live" class="screen" aria-labelledby="live-title"><div class="page-head"><div><div class="eyebrow">EVENTS AS THEY ARRIVE</div><h1 id="live-title">The run, <em>in motion.</em></h1><p>Progress follows the states emitted by this run. Tool inputs, results, policy verdicts, and warnings stay visible in the audit stream.</p></div><span id="live-run-id" class="micro">NO RUN SELECTED</span></div><section class="panel"><div class="panel-head"><h2>Pipeline progress</h2><span id="live-progress-label" class="micro">WAITING FOR EVENTS</span></div><div class="panel-body"><div id="live-rail" class="event-rail" aria-label="Progress from received events"><div class="rail-empty">Start a run to see its emitted states.</div></div></div></section><section class="panel" style="margin-top:16px"><div class="panel-head"><h2>Event log</h2><span id="event-count" class="micro">0 EVENTS</span></div><ul id="mail-events" class="mail-events" aria-label="Mail source events" aria-live="polite"></ul><p id="empty-log" class="log-empty">No run events received yet.</p><ol id="log" class="events" aria-label="Run event log" aria-live="polite"></ol></section></section>
     <section id="screen-reports" class="screen" aria-labelledby="reports-title"><div class="page-head"><div><div class="eyebrow">A RECORD FOR EVERY BILL</div><h1 id="reports-title">Bill Analysis <em>Reports</em></h1><p>Changes, deadlines, price comparisons, security findings, and actions recorded by BillGuard.</p></div><span id="report-count" class="micro">0 REPORTS</span></div><div id="empty-bills" class="panel empty">Processed bills will appear here when a run completes.</div><div id="bills" class="report-list"></div><div class="toggle-row"><button id="show-all-bills" class="outline-btn" type="button" aria-controls="bills" aria-expanded="false" hidden>Show all</button></div></section>
     <section id="screen-approvals" class="screen" aria-labelledby="approvals-title"><div class="page-head"><div><div class="eyebrow">HUMAN REVIEW REQUIRED</div><h1 id="approvals-title">Pending <em>Approvals</em></h1><p>Review a proposed bill action. Approving a draft exports an `.eml` file to drafts/ for you to inspect.</p></div><span id="pending-count-label" class="micro">0 WAITING</span></div><section class="panel"><div class="panel-head"><h2>Review queue</h2><span class="micro">NOTHING IS SENT AUTOMATICALLY</span></div><p id="empty-approvals" class="empty">No bills or drafts waiting for review.</p><ul id="approvals" class="approval-list"></ul><p id="approval-feedback" class="feedback" role="status" aria-live="polite"></p></section></section>
-    <section id="screen-rules" class="screen" aria-labelledby="rules-title"><div class="page-head"><div><div class="eyebrow">YOUR GUARDRAILS</div><h1 id="rules-title">Budget <em>Rules</em></h1><p>Choose when BillGuard should flag a bill for your attention.</p></div></div><section class="panel"><div class="panel-head"><h2>Alert thresholds</h2><span class="micro">SAVED TO LOCAL SETTINGS</span></div><form id="rules" class="rules-form"><label>Monthly budget cap <span class="micro">INR</span><input required name="monthly_budget_cap" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal"></label><label>Price hike alert <span class="micro">PERCENT</span><input required name="hike_alert_pct" type="number" min="0" max="1000" step="0.01" inputmode="decimal"></label><label>Trial alert window <span class="micro">DAYS BEFORE END</span><input required name="trial_alert_days" type="number" min="0" max="365" inputmode="numeric"></label><label>Minimum annual savings <span class="micro">BILL CURRENCY</span><input required name="min_annual_savings" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal"></label></form><p class="rules-hint">Annual savings thresholds are applied within each bill’s currency. Currency totals are kept separate.</p><div class="rules-footer"><button id="save-rules" class="rule-save" type="submit" form="rules">Save rules</button><span id="rules-feedback" class="rules-feedback" role="status" aria-live="polite"></span></div></section></section>
+    <section id="screen-rules" class="screen" aria-labelledby="rules-title"><div class="page-head"><div><div class="eyebrow">YOUR GUARDRAILS</div><h1 id="rules-title">Budget <em>Rules</em></h1><p>Choose when BillGuard should flag a bill for your attention.</p></div></div><section class="panel"><div class="panel-head"><h2>Alert thresholds</h2><span class="micro">SAVED TO LOCAL SETTINGS</span></div><form id="rules" class="rules-form"><label>Monthly budget cap <span class="micro">INR</span><input required name="monthly_budget_cap" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal"></label><label>Price hike alert <span class="micro">PERCENT</span><input required name="hike_alert_pct" type="number" min="0" max="1000" step="0.01" inputmode="decimal"></label><label>Trial alert window <span class="micro">DAYS BEFORE END</span><input required name="trial_alert_days" type="number" min="0" max="365" inputmode="numeric"></label><label>Minimum annual savings <span class="micro">BILL CURRENCY</span><input required name="min_annual_savings" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal"></label></form><label class="popup-setting"><input id="auto-popup" type="checkbox" role="switch" checked> Auto-open report popup after completed runs</label><p class="rules-hint">Annual savings thresholds are applied within each bill’s currency. Currency totals are kept separate.</p><div class="rules-footer"><button id="save-rules" class="rule-save" type="submit" form="rules">Save rules</button><span id="rules-feedback" class="rules-feedback" role="status" aria-live="polite"></span></div></section></section>
   </main>
 </div>
 </div>
+<dialog id="report-popup" class="report-dialog" aria-labelledby="popup-title">
+  <div class="dialog-head"><h2 id="popup-title">Run report</h2><form method="dialog"><button class="outline-btn" type="submit" autofocus>Close</button></form></div>
+  <div id="popup-content" class="dialog-content"></div>
+</dialog>
 <script>
 "use strict";
 const byId = id => document.getElementById(id);
@@ -81,10 +151,13 @@ const money = (value,currency) => { try { return new Intl.NumberFormat(undefined
 let stream, runId, busy = false, paused = false, rulesDirty = false, rulesSaving = false;
 let billsSignature, approvalsSignature, refreshVersion = 0, eventsReceived = [], runExitCode = null;
 let recentReports = [], showAllBills = false, latestPending = [];
+let resetting = false, popupSaving = false;
+const popupPref = byId("auto-popup"), popup = byId("report-popup");
+const openedRuns = new Set(), trustedVendors = new Set();
 const screenNames = {overview:"Overview",live:"Live run",reports:"Bill Analysis Reports",approvals:"Pending Approvals",rules:"Budget Rules"};
 function node(tag,text,css) { const element=document.createElement(tag); if(text!==undefined)element.textContent=text; if(css)element.className=css; return element; }
 function setStatus(text,error=false) { const item=byId("status"); item.textContent=text; item.classList.toggle("error",error); }
-function syncControls(active) { busy=active; byId("gmail").disabled=active||paused; byId("upload-button").disabled=active||paused; byId("kill").disabled=paused&&!active; byId("resume").hidden=!paused; }
+function syncControls(active) { busy=active; byId("gmail").disabled=active||paused||resetting; byId("upload-button").disabled=active||paused||resetting; byId("kill").disabled=paused&&!active; byId("resume").hidden=!paused; }
 async function request(url,options) { const response=await fetch(url,options); let data={}; try{data=await response.json();}catch(_){} if(!response.ok){const detail=data.detail;throw new Error(typeof detail==="string"?detail:detail?JSON.stringify(detail):"Request failed.");} return data; }
 function route() { const hashes={overview:"overview",live:"live",reports:"reports",approvals:"approval-queue",rules:"budget-rules"}; const key=location.hash.slice(1); const selected=Object.keys(hashes).find(name=>hashes[name]===key)||"overview"; if(location.hash!==`#${hashes[selected]}`)history.replaceState(null,"",`#${hashes[selected]}`); document.querySelectorAll(".screen").forEach(screen=>screen.classList.toggle("active",screen.id===`screen-${selected}`)); document.querySelectorAll(".nav a").forEach(link=>{if(link.dataset.screen===selected)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");}); byId("crumb-current").textContent=screenNames[selected]; document.title=`${screenNames[selected]} · BillGuard`; }
 window.addEventListener("hashchange",route); route();
@@ -113,34 +186,323 @@ function renderRails(){
     rail.replaceChildren(...states.map((state,index)=>{const chip=node("span",undefined,"event-chip"+(index===states.length-1&&runExitCode===null?" current":"")+(runExitCode===0&&index===states.length-1?" complete":""));chip.append(node("i"),node("span",state.replaceAll("_"," ")));return chip;})); }
   byId("live-progress-label").textContent=runExitCode===0?(states.includes("DOCUMENT_REVIEW")?"REVIEW REQUIRED":states.includes("VISION_SKIPPED")?"INPUT SKIPPED":"RUN COMPLETE"):runExitCode===130?"RUN STOPPED":runExitCode!==null?"RUN FAILED":states.length?`${states.length} EVENTS RECEIVED`:"WAITING FOR EVENTS";
 }
-function watch(id,active){if(stream)stream.close();runId=id;eventsReceived=[];runExitCode=null;byId("log").replaceChildren();byId("empty-log").hidden=false;byId("event-count").textContent="0 EVENTS";byId("tokens").textContent="0";byId("cost").textContent="$0.000000";byId("overview-run-id").textContent=id;byId("live-run-id").textContent=id;byId("live-progress-label").textContent="WAITING FOR EVENTS";syncControls(active);setRunStatus(active?"Watchdog run is active.":"Loading the latest run…",active);setStatus(active?"Watchdog running…":"Loading the last run…");renderRails();
+function watch(id,active){if(id===runId)return;refreshVersion++;if(stream)stream.close();runId=id;eventsReceived=[];runExitCode=null;byId("log").replaceChildren();byId("empty-log").hidden=false;byId("event-count").textContent="0 EVENTS";byId("tokens").textContent="0";byId("cost").textContent="$0.000000";byId("overview-run-id").textContent=id;byId("live-run-id").textContent=id;byId("live-progress-label").textContent="WAITING FOR EVENTS";syncControls(active);setRunStatus(active?"Watchdog run is active.":"Loading the latest run…",active);setStatus(active?"Watchdog running…":"Loading the last run…");renderRails();
   const connection=new EventSource("/events?run_id="+encodeURIComponent(id));stream=connection;
-  connection.onmessage=message=>{try{renderEvent(JSON.parse(message.data));}catch(_){setStatus("A malformed event was skipped.",true);}};
-  connection.addEventListener("done",message=>{connection.close();if(stream===connection)stream=null;runExitCode=Number(JSON.parse(message.data).exit_code);syncControls(false);renderRails();const review=eventsReceived.some(event=>event.state==="DOCUMENT_REVIEW"); const skipped=eventsReceived.some(event=>event.state==="VISION_SKIPPED");const result=runExitCode===0?(review?"Review required.":skipped?"Input skipped.":"Run complete."):runExitCode===130?"Run stopped.":"Run failed. See the event log.";setRunStatus(result,false);if(!byId("status").classList.contains("error"))setStatus(result,runExitCode!==0);void refresh().catch(error=>setStatus(error.message,true));});
-  connection.onerror=()=>{setStatus("Live stream interrupted. Reconnecting…",true);setRunStatus("Live stream interrupted. Reconnecting…",active);};
+  connection.onmessage=message=>{if(stream!==connection)return;try{renderEvent(JSON.parse(message.data));}catch(_){setStatus("A malformed event was skipped.",true);}};
+  connection.addEventListener("done",message=>{connection.close();if(stream!==connection)return;stream=null;const done=JSON.parse(message.data);runExitCode=Number(done.exit_code);void showRunPopup(id,done);syncControls(false);renderRails();const review=eventsReceived.some(event=>event.state==="DOCUMENT_REVIEW"); const skipped=eventsReceived.some(event=>event.state==="VISION_SKIPPED");const result=runExitCode===0?(done.report?.status==="BLOCKED"?"Bill blocked.":review?"Review required.":skipped?"Input skipped.":"Run complete."):runExitCode===130?"Run stopped.":"Run failed. See the event log.";setRunStatus(result,false);if(!byId("status").classList.contains("error"))setStatus(result,runExitCode!==0);void refreshMockMail();void refresh().catch(error=>setStatus(error.message,true));});
+  connection.onerror=()=>{if(stream!==connection)return;setStatus("Live stream interrupted. Reconnecting…",true);setRunStatus("Live stream interrupted. Reconnecting…",active);};
 }
-async function start(file){if(busy||paused)return;syncControls(true);setRunStatus(file?"Uploading a bill file…":"Starting Gmail watchdog…",true);setStatus(file?"Uploading bill…":"Starting Gmail watchdog…");try{const options=file?{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:file}:{method:"POST"};const data=await request(file?"/run/upload?filename="+encodeURIComponent(file.name):"/run",options);watch(data.run_id,true);}catch(error){syncControls(false);setRunStatus(error.message,false);setStatus(error.message,true);}}
+const sourceButtons=byId("mail-source").querySelectorAll("button");
+let mailMode, switchingSource=false;
+function showMailMode(mode){
+  mailMode=mode;
+  for(const button of sourceButtons)button.setAttribute("aria-pressed",String(button.dataset.mode===mode));
+}
+async function refreshMailMode(){
+  if(!switchingSource)showMailMode((await request("/mail-mode")).mode);
+}
+for(const button of sourceButtons)button.addEventListener("click",async()=>{
+  switchingSource=true;
+  for(const pill of sourceButtons)pill.disabled=true;
+  const warning=byId("mail-warning");
+  warning.hidden=true;
+  try{
+    const data=await request("/mail-mode",{method:"POST",headers:{"Content-Type":"application/json"},
+                                               body:JSON.stringify({mode:button.dataset.mode})});
+    showMailMode(data.mode);
+  }catch(error){
+    warning.textContent=error.message;
+    warning.hidden=false;
+  }finally{
+    switchingSource=false;
+    for(const pill of sourceButtons)pill.disabled=false;
+    void refreshMailMode().catch(()=>{});
+  }
+});
+void refreshMailMode().catch(()=>{});
+const sourceEvents=new EventSource("/mail-mode/events");
+sourceEvents.onmessage=message=>{
+  const event=JSON.parse(message.data), history=byId("mail-events");
+  const row=node("li",event.detail,"event-row");
+  history.append(row);
+  while(history.children.length>10)history.firstElementChild.remove();
+  if(!switchingSource)void refreshMailMode().catch(()=>{});
+};
+
+let mockVersion=0, mockSignature;
+async function refreshMockMail(){
+  if(resetting)return;
+  const version=++mockVersion;
+  try{
+    const {inbox,drafts}=await request("/mock-mail");
+    if(version!==mockVersion)return;
+    const signature=JSON.stringify([inbox,drafts]);
+    if(signature===mockSignature)return;
+    mockSignature=signature;
+    const draftList=byId("mock-drafts");
+    const open=new Set(Array.from(draftList.querySelectorAll("details[open]"),item=>item.dataset.filename));
+    byId("mock-inbox").replaceChildren(...(inbox.length?inbox.map(item=>{
+      const row=node("li"), header=node("div",undefined,"mock-row");
+      header.append(node("strong",item.subject||"(No subject)"),
+                    node("span",item.status,item.status==="UNSEEN"?"badge DRAFT_ONLY":"badge ALLOW"));
+      row.append(header,node("small",item.sender||"Unknown sender"),
+                 node("small",(item.pdf_filenames||[]).join(", ")||"No PDF attached"));
+      return row;
+    }):[node("li","Inbox is empty.")]));
+    draftList.replaceChildren(...(drafts.length?drafts.map(item=>{
+      const row=node("li"), details=node("details");
+      details.dataset.filename=item.filename;
+      details.open=open.has(item.filename);
+      details.append(node("summary",item.subject||"(No subject)"),
+                     node("small",item.recipient?`To ${item.recipient}`:""),node("pre",item.body||"Draft is empty."));
+      row.append(details);
+      return row;
+    }):[node("li","No approved drafts yet.")]));
+  }catch(_){
+    if(version!==mockVersion)return;
+    mockSignature=undefined;
+    for(const id of ["mock-inbox","mock-drafts"])byId(id).replaceChildren(node("li","Mailbox unavailable. Retrying…"));
+  }
+}
+byId("mock-buttons").addEventListener("click",async event=>{
+  const button=event.target.closest("button[data-kind]");
+  if(!button||resetting)return;
+  const buttons=byId("mock-buttons").querySelectorAll("button");
+  const feedback=byId("mock-feedback");
+  for(const item of buttons)item.disabled=true;
+  feedback.classList.remove("error");
+  feedback.textContent="Creating test bill…";
+  try{
+    const data=await request("/mock-mail/send?kind="+encodeURIComponent(button.dataset.kind),{method:"POST"});
+    feedback.textContent=mailMode==="gmail"?"Test bill queued. Switch to Mock Gmail to process it.":
+      "Test email and PDF queued in Mock Inbox.";
+    if(data.run_id)watch(data.run_id,true);
+    await refreshMockMail();
+  }catch(error){
+    feedback.classList.add("error");
+    feedback.textContent=error.message;
+  }finally{
+    for(const item of buttons)item.disabled=false;
+  }
+});
+void refreshMockMail();
+setInterval(refreshMockMail,4000);
+
+async function start(file){if(busy||paused||resetting)return;syncControls(true);setRunStatus(file?"Uploading a bill file…":"Starting Gmail watchdog…",true);setStatus(file?"Uploading bill…":"Starting Gmail watchdog…");try{const options=file?{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:file}:{method:"POST"};const data=await request(file?"/run/upload?filename="+encodeURIComponent(file.name):"/run",options);watch(data.run_id,true);}catch(error){syncControls(false);setRunStatus(error.message,false);setStatus(error.message,true);}}
 byId("gmail").addEventListener("click",()=>start());byId("upload-button").addEventListener("click",()=>byId("file").click());
 byId("file").addEventListener("change",()=>{const file=byId("file").files[0];if(file)start(file);byId("file").value="";});
 for(const type of ["dragover","dragleave","drop"]){byId("upload").addEventListener(type,event=>{event.preventDefault();byId("upload").classList.toggle("dragging",type==="dragover"&&!busy);if(type==="drop"&&event.dataTransfer.files[0])start(event.dataTransfer.files[0]);});}
 byId("kill").addEventListener("click",async()=>{byId("kill").disabled=true;try{await request("/kill",{method:"POST"});paused=true;syncControls(false);setRunStatus("Automatic intake is paused.",false);setStatus("Automatic intake is paused.");void refresh().catch(()=>{});}catch(error){syncControls(busy);setStatus(error.message,true);}});
 byId("resume").addEventListener("click",async()=>{byId("resume").disabled=true;try{await request("/watcher/resume",{method:"POST"});paused=false;syncControls(busy);setRunStatus("Automatic intake resumed.",busy);setStatus("Automatic intake resumed.");}catch(error){setStatus(error.message,true);}finally{byId("resume").disabled=false;}});
 rulesForm.addEventListener("input",()=>{rulesDirty=true;});
-rulesForm.addEventListener("submit",async event=>{event.preventDefault();if(rulesSaving)return;rulesSaving=true;byId("save-rules").disabled=true;const values=Object.fromEntries(Array.from(new FormData(rulesForm),([key,value])=>[key,Number(value)]));try{await request("/rules",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});rulesDirty=false;byId("rules-feedback").textContent="Budget rules saved.";}catch(error){byId("rules-feedback").textContent=error.message;}finally{rulesSaving=false;byId("save-rules").disabled=false;}});
-function approvalRow(item){const row=node("li",undefined,"approval-item"),buttons=node("div",undefined,"approval-buttons"),approveLabel=item.action_type==="gmail_draft"?"Approve and export .eml":"Acknowledge";row.append(node("strong",item.vendor,"approval-title"),node("p",`${String(item.action_type||"").replaceAll("_"," ")} · ${item.summary||""}`,"approval-summary"));if(item.recipient||item.draft_body){const details=node("details");details.append(node("summary","Preview draft"));details.append(node("pre",[item.recipient,item.draft_body].filter(Boolean).join("\n\n")));row.append(details);}for(const [label,decision,css]of[[approveLabel,"approve","action-btn approve"],["Reject","reject","action-btn reject"]]){const button=node("button",label,css);button.type="button";button.addEventListener("click",async()=>{button.disabled=true;for(const other of buttons.querySelectorAll("button"))other.disabled=true;try{const result=await request(`/approvals/${encodeURIComponent(item.id)}/${decision}?source=${encodeURIComponent(item.source||"live")}`,{method:"POST"});hiddenApprovals.add(item.source+":"+item.id);row.remove();byId("approval-feedback").textContent=result.draft?`Draft exported to drafts/${result.draft}. It was not sent.`:decision==="approve"?"Review acknowledged.":"Rejected.";approvalsSignature=undefined;void refresh().catch(()=>{});}catch(error){for(const other of buttons.querySelectorAll("button"))other.disabled=false;byId("approval-feedback").textContent=error.message;}});buttons.append(button);}row.append(buttons);return row;}
+rulesForm.addEventListener("submit",async event=>{event.preventDefault();if(rulesSaving||popupSaving)return;rulesSaving=true;popupPref.disabled=true;byId("save-rules").disabled=true;const values=Object.fromEntries(Array.from(new FormData(rulesForm),([key,value])=>[key,Number(value)]));try{await request("/rules",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});rulesDirty=false;byId("rules-feedback").textContent="Budget rules saved.";}catch(error){byId("rules-feedback").textContent=error.message;}finally{rulesSaving=false;popupPref.disabled=false;byId("save-rules").disabled=false;}});
+function approvalRow(item){const row=node("li",undefined,"approval-item"),buttons=node("div",undefined,"approval-buttons"),approveLabel=item.action_type==="gmail_draft"?"Approve and export .eml":"Acknowledge";row.append(node("strong",item.vendor,"approval-title"),node("p",`${String(item.action_type||"").replaceAll("_"," ")} · ${item.summary||""}`,"approval-summary"));if(item.recipient||item.draft_body){const details=node("details");details.append(node("summary","Preview draft"));details.append(node("pre",[item.recipient,item.draft_body].filter(Boolean).join("\n\n")));row.append(details);}for(const [label,decision,css]of[[approveLabel,"approve","action-btn approve"],["Reject","reject","action-btn reject"]]){const button=node("button",label,css);button.type="button";button.addEventListener("click",async()=>{button.disabled=true;for(const other of buttons.querySelectorAll("button"))other.disabled=true;try{const result=await request(`/approvals/${encodeURIComponent(item.id)}/${decision}?source=${encodeURIComponent(item.source||"live")}`,{method:"POST"});hiddenApprovals.add(item.source+":"+item.id);row.remove();byId("approval-feedback").textContent=result.draft?`Draft exported to drafts/${result.draft}. It was not sent.`:decision==="approve"?"Review acknowledged.":"Rejected.";approvalsSignature=undefined;void refreshMockMail();void refresh().catch(()=>{});}catch(error){for(const other of buttons.querySelectorAll("button"))other.disabled=false;byId("approval-feedback").textContent=error.message;}});buttons.append(button);}row.append(buttons);return row;}
+function vendorTrust(report){
+  if(!report.is_unknown_vendor)return null;
+  const vendor=report.bill?.vendor;
+  if(!vendor)return null;
+  const key=vendor.trim().toLowerCase(), banner=node("div",undefined,"vendor-trust");
+  banner.dataset.trustVendor=key;
+  if(trustedVendors.has(key)){markTrusted(banner);return banner;}
+  const add=node("button","+ Add to Allowlist","action-btn");
+  const feedback=node("span","","vendor-feedback");
+  feedback.setAttribute("role","status");
+  add.type="button";
+  add.addEventListener("click",async()=>{
+    add.disabled=true;
+    try{
+      await request("/vendors/allow",{method:"POST",headers:{"Content-Type":"application/json"},
+                                      body:JSON.stringify({vendor})});
+      trustedVendors.add(key);
+      for(const item of document.querySelectorAll("[data-trust-vendor]")){
+        if(item.dataset.trustVendor===key)markTrusted(item);
+      }
+    }catch(error){feedback.textContent=error.message;add.disabled=false;}
+  });
+  banner.append(node("strong","Unknown Vendor — not in your allowlist"),add,feedback);
+  return banner;
+}
+function markTrusted(banner){
+  banner.classList.add("trusted");
+  banner.replaceChildren(node("strong","Trusted Vendor"));
+}
+function outcomeHeader(report){
+  const badges=node("div",undefined,"report-outcome");
+  const status=report.status||"COMPLETED";
+  const llm=report.llm_used?
+    `LLM Used: ${report.llm_model} (${Number(report.tokens_used||0).toLocaleString()} tokens · $${Number(report.cost_usd||0).toFixed(6)})`:
+    "LLM: Not Used (Local Rule Fallback)";
+  badges.append(node("span",status,`badge ${status==="COMPLETED"?"ALLOW":"BLOCK"}`),node("span",llm,"badge neutral"));
+  return badges;
+}
+function haltDetails(report){
+  if(!["BLOCKED","FAILED"].includes(report.status))return null;
+  const details=node("div",undefined,"halt-details");
+  details.append(node("p",`Blocked at: ${report.blocked_stage||"Unknown stage"}`),
+                 node("p",`Reason: ${report.blocked_reason||"No reason recorded"}`));
+  return details;
+}
+function runOutcome(done){
+  if(done.report && (done.exit_code===0||done.report.status!=="COMPLETED"))return done.report;
+  const final=eventsReceived.at(-1)||{};
+  const interrupted=done.exit_code===130, failed=done.exit_code!==0;
+  const modelEvent=eventsReceived.findLast(event=>event.llm_model);
+  return {
+    status:interrupted?"BLOCKED":failed?"FAILED":"COMPLETED",
+    blocked_stage:final.interrupted_state||eventsReceived.at(-2)?.state||"INGEST",
+    blocked_reason:interrupted?"KILLED_BY_USER":final.detail||"Worker exited before a bill report was available.",
+    llm_model:modelEvent?.llm_model, llm_used:Boolean(modelEvent),
+    tokens_used:final.tokens_used,cost_usd:final.cost_usd,
+  };
+}
+async function showRunPopup(id,done){
+  if(openedRuns.has(id)||resetting)return;
+  const report=runOutcome(done);
+  if(report.status==="COMPLETED"){
+    if(popupSaving&&!popupPref.checked)return;
+    try{
+      const rules=await request("/rules");
+      if(rules.auto_popup_enabled===false)return;
+    }catch(_){
+      if(!popupPref.checked)return;
+    }
+  }
+  if(resetting||runId!==id||openedRuns.has(id))return;
+  openedRuns.add(id);
+  const content=byId("popup-content");
+  const card=report.bill?renderReport(report):outcomeHeader(report);
+  content.replaceChildren(card);
+  if(!report.bill){
+    const halt=haltDetails(report);
+    if(halt)content.append(halt);
+    else content.append(node("p","No bill report was recorded for this run.","report-note"));
+  }
+  if(!popup.open)popup.showModal();
+}
+popupPref.addEventListener("change",async()=>{
+  const desired=popupPref.checked;
+  popupSaving=true;popupPref.disabled=true;byId("save-rules").disabled=true;
+  try{
+    const rules=await request("/rules");
+    await request("/rules",{method:"POST",headers:{"Content-Type":"application/json"},
+                            body:JSON.stringify({...rules,auto_popup_enabled:desired})});
+    byId("rules-feedback").textContent="Popup preference saved.";
+  }catch(error){
+    popupPref.checked=!desired;
+    byId("rules-feedback").textContent=error.message;
+  }finally{
+    popupSaving=false;popupPref.disabled=false;byId("save-rules").disabled=false;
+  }
+});
+
+function showClearConfirmation(visible){
+  byId("clear-db").hidden=visible;
+  byId("confirm-clear").hidden=!visible;
+  byId("cancel-clear").hidden=!visible;
+  byId(visible?"confirm-clear":"clear-db").focus();
+}
+byId("clear-db").addEventListener("click",()=>{
+  byId("clear-feedback").textContent="Clear local bills, approvals, reports, reminders, and mock mail?";
+  showClearConfirmation(true);
+});
+byId("cancel-clear").addEventListener("click",()=>{
+  byId("clear-feedback").textContent="";
+  showClearConfirmation(false);
+});
+byId("confirm-clear").addEventListener("click",async()=>{
+  if(resetting)return;
+  resetting=true;
+  refreshVersion++;
+  syncControls(busy);
+  for(const id of ["confirm-clear","cancel-clear"])byId(id).disabled=true;
+  const feedback=byId("clear-feedback");
+  feedback.textContent="Clearing local bill records…";
+  try{
+    await request("/reset",{method:"POST"});
+    if(popup.open)popup.close();
+    clearRunView();
+    byId("mail-events").replaceChildren();
+    openedRuns.clear();openDrafts.clear();showAllBills=false;
+    showBills([]);
+    for(const id of ["monthly","annual","savings"])setCurrencyMetric(id,[]);
+    showApprovals([]);
+    byId("approval-feedback").textContent="";
+    byId("mock-feedback").textContent="";
+    mockVersion++;mockSignature=undefined;
+    byId("mock-inbox").replaceChildren(node("li","Inbox is empty."));
+    byId("mock-drafts").replaceChildren(node("li","No approved drafts yet."));
+    setRunStatus(paused?"Automatic intake paused.":"Waiting for the next bill check.");
+    setStatus("Local bill records cleared.");
+    feedback.textContent="Local bill records cleared.";
+    showClearConfirmation(false);
+  }catch(error){feedback.textContent=error.message;}
+  finally{
+    resetting=false;syncControls(busy);
+    for(const id of ["confirm-clear","cancel-clear"])byId(id).disabled=false;
+    void refresh().catch(()=>{});void refreshMockMail();
+  }
+});
+function clearRunView(){
+  if(stream)stream.close();
+  stream=null;runId=null;eventsReceived=[];runExitCode=null;
+  byId("log").replaceChildren();byId("empty-log").hidden=false;
+  byId("event-count").textContent="0 EVENTS";byId("tokens").textContent="0";byId("cost").textContent="$0.000000";
+  byId("overview-run-id").textContent=byId("live-run-id").textContent="NO RUN SELECTED";
+  hiddenApprovals.clear();syncControls(false);renderRails();
+}
+
 const dateText=value=>value?new Date(`${value}T00:00:00`).toLocaleDateString():"No date recorded";
 const sourceLabel=value=>({ddgs:"Live search",keenable:"Keenable search",keenable_public:"Public Keenable",sandbox_fallback:"Reference price"})[value]||"Price source unavailable";
 function reportBadges(report){const anomalies=report.anomalies||{},security=report.security_report||{},labels=[];if((anomalies.flags||[]).includes("PRICE_HIKE"))labels.push(["PRICE HIKE","alert"]);if((anomalies.flags||[]).includes("FREE_TRIAL_EXPIRING"))labels.push(["TRIAL EXPIRING","alert"]);if(anomalies.duplicate_flag)labels.push(["DUPLICATE CHARGE","alert"]);if(security.redacted_count)labels.push(["INJECTION REDACTED","REDACTED"]);if((anomalies.flags||[]).includes("MONTHLY_BUDGET_EXCEEDED"))labels.push(["OVER BUDGET","alert"]);if(!labels.length)labels.push([security.policy_blocks?.some(rule=>rule!=="DRAFT_ONLY")?"REVIEW":"CLEAN",security.policy_blocks?.some(rule=>rule!=="DRAFT_ONLY")?"alert":"clean"]);const wrap=node("div",undefined,"badges");for(const[label,kind]of labels)wrap.append(node("span",label,`badge ${kind}`));return wrap;}
 function planTable(offers,currency){if(!offers?.length)return node("p","No cheaper plan was recorded.","report-note");const wrap=node("div",undefined,"table-wrap"),table=node("table",undefined,"plan-table"),head=table.createTHead().insertRow();for(const title of["Plan","Monthly price","Annual savings","Source"]){const th=node("th",title);th.scope="col";head.append(th);}const body=table.createTBody();for(const plan of offers){const row=body.insertRow(),name=`${plan.provider} · ${plan.plan_name}`,cell=row.insertCell();try{const url=new URL(plan.url);if(url.protocol!=="https:"||url.username||url.password)throw new Error("Unsafe URL");const link=node("a",name);link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";cell.append(link);}catch(_){cell.textContent=name;}row.insertCell().textContent=money(plan.monthly_price,currency);row.insertCell().append(node("strong",money(plan.annual_savings,currency),"gain"));row.insertCell().textContent=sourceLabel(plan.source);}wrap.append(table);return wrap;}
-function renderReport(report){const bill=report.bill||{},anomalies=report.anomalies||{},security=report.security_report||{},actions=report.actions_taken||{},card=node("article",undefined,"report"),head=node("header",undefined,"report-head"),left=node("div",undefined,"report-heading");left.append(node("h3",bill.vendor||"Unknown vendor"),node("p",bill.plan_name||"Plan name unavailable","report-plan"),reportBadges(report));const right=node("div",undefined,"report-money");right.append(node("strong",money(bill.amount,bill.currency||"INR")),node("small",String(bill.billing_cycle||"Cycle unavailable")));const due=bill.is_free_trial&&bill.trial_end_date?bill.trial_end_date:bill.renewal_date||bill.trial_end_date;right.append(node("small",due?`${bill.is_free_trial?"Trial ends":"Due"} ${dateText(due)}`:"No deadline recorded"));head.append(left,right);
+function renderReport(report){const bill=report.bill||{},anomalies=report.anomalies||{},security=report.security_report||{},actions=report.actions_taken||{},card=node("article",undefined,"report"),head=node("header",undefined,"report-head"),left=node("div",undefined,"report-heading");left.append(node("h3",bill.vendor||"Unknown vendor"),node("p",bill.plan_name||"Plan name unavailable","report-plan"),reportBadges(report));const right=node("div",undefined,"report-money");right.append(node("strong",bill.amount==null?"Amount unavailable":money(bill.amount,bill.currency||"INR")),node("small",String(bill.billing_cycle||"Cycle unavailable")));const due=bill.is_free_trial&&bill.trial_end_date?bill.trial_end_date:bill.renewal_date||bill.trial_end_date;right.append(node("small",due?`${bill.is_free_trial?"Trial ends":"Due"} ${dateText(due)}`:"No deadline recorded"));head.append(left,right);
  const grid=node("div",undefined,"report-grid"),plans=node("section",undefined,"report-block");plans.append(node("h4","Cheaper Online Plans"),planTable(report.cheaper_plans||[],bill.currency||"INR"));const facts=[];if(anomalies.previous_amount!=null)facts.push(`Previous amount ${money(anomalies.previous_amount,bill.currency)}`);if(anomalies.price_hike_pct!=null)facts.push(`Price change +${anomalies.price_hike_pct}%`);if(anomalies.trial_days_left!=null)facts.push(anomalies.trial_days_left<0?"Trial ended":anomalies.trial_days_left===0?"Trial ends today":`Trial ends in ${anomalies.trial_days_left} days`);if(facts.length)plans.append(node("p",facts.join(" · "),"report-note"));const protection=node("section",undefined,"report-block");protection.append(node("h4","Security & Guardrails"));const guards=node("div",undefined,"guardrails");guards.append(node("span","MAX_AUTO_SPEND=0","badge ALLOW"),node("span","DRAFT_ONLY","badge DRAFT_ONLY"));protection.append(guards);const findings=[...(security.firewall_warnings||[]),...(security.policy_blocks||[]).map(rule=>`Policy: ${rule}`)];if(findings.length){const list=node("ul",undefined,"findings");for(const finding of findings)list.append(node("li",finding));protection.append(list);}else protection.append(node("p","No security findings recorded.","report-note"));grid.append(plans,protection);
- const bottom=node("section",undefined,"report-bottom");bottom.append(node("h4","Actions & audit"));const actionsRow=node("div",undefined,"report-actions");if(actions.reminder_filename){const link=node("a","Download .ics reminder","report-link hot");link.href="/reminders/"+encodeURIComponent(actions.reminder_filename);actionsRow.append(link);}if(actions.alert_sent)actionsRow.append(node("span","Alert sent","badge ALLOW"));if(actions.draft_body){const details=node("details",undefined,"draft-details");details.dataset.billId=report.id;details.open=openDrafts.has(report.id);const email=[actions.draft_subject&&`Subject: ${actions.draft_subject}`,actions.draft_body].filter(Boolean).join("\n\n"),summary=node("summary",`Email draft · ${String(actions.gmail_draft_status||"recorded").replaceAll("_"," ").toLowerCase()}`),pre=node("pre",email,"draft-text"),copy=node("button","Copy email draft","action-btn");copy.type="button";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(email);copy.textContent="Copied";}catch(_){copy.textContent="Clipboard unavailable";}});details.append(summary,pre,copy);actionsRow.append(details);}if(!actionsRow.children.length)actionsRow.append(node("p","No actions recorded.","report-note"));bottom.append(actionsRow);if(report.trace_file)bottom.append(node("p",String(report.trace_file).split(/[\\/]/).pop(),"trace-name"));card.append(head,grid,bottom);return card;}
+ const bottom=node("section",undefined,"report-bottom");bottom.append(node("h4","Actions & audit"));const actionsRow=node("div",undefined,"report-actions");if(actions.reminder_filename){const link=node("a","Download .ics reminder","report-link hot");link.href="/reminders/"+encodeURIComponent(actions.reminder_filename);actionsRow.append(link);}if(actions.alert_sent)actionsRow.append(node("span","Alert sent","badge ALLOW"));if(actions.draft_body){const details=node("details",undefined,"draft-details");details.dataset.billId=report.id;details.open=openDrafts.has(report.id);const email=[actions.draft_subject&&`Subject: ${actions.draft_subject}`,actions.draft_body].filter(Boolean).join("\n\n"),summary=node("summary",`Email draft · ${String(actions.gmail_draft_status||"recorded").replaceAll("_"," ").toLowerCase()}`),pre=node("pre",email,"draft-text"),copy=node("button","Copy email draft","action-btn");copy.type="button";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(email);copy.textContent="Copied";}catch(_){copy.textContent="Clipboard unavailable";}});details.append(summary,pre,copy);actionsRow.append(details);}if(!actionsRow.children.length)actionsRow.append(node("p","No actions recorded.","report-note"));bottom.append(actionsRow);if(report.trace_file)bottom.append(node("p",String(report.trace_file).split(/[\\/]/).pop(),"trace-name"));card.append(outcomeHeader(report));const halt=haltDetails(report);if(halt)card.append(halt);card.append(head);const trust=vendorTrust(report);if(trust)card.append(trust);card.append(grid,bottom);return card;}
 function showBills(reports){recentReports=reports;const signature=JSON.stringify([showAllBills,reports]);if(signature===billsSignature)return;billsSignature=signature;byId("empty-bills").hidden=reports.length>0;byId("count").textContent=reports.length.toLocaleString();byId("report-count").textContent=`${reports.length} REPORTS`;const toggle=byId("show-all-bills");toggle.hidden=reports.length<=3;toggle.textContent=showAllBills?"Show fewer":"Show all reports";toggle.setAttribute("aria-expanded",String(showAllBills));const cards=byId("bills");for(const draft of cards.querySelectorAll("details[data-bill-id]")){if(draft.open)openDrafts.add(draft.dataset.billId);else openDrafts.delete(draft.dataset.billId);}const visible=showAllBills?reports:reports.slice(0,3);cards.replaceChildren(...visible.map(renderReport));renderOverviewBills(reports);}
-function renderOverviewBills(reports){const wrap=byId("overview-bills");if(!reports.length){wrap.replaceChildren(node("p","No bills recorded yet.","empty"));return;}const table=node("table",undefined,"simple-table"),thead=table.createTHead().insertRow();for(const title of["Vendor","Amount","Detected"]){const th=node("th",title);th.scope="col";thead.append(th);}const body=table.createTBody();for(const report of reports.slice(0,4)){const row=body.insertRow();row.insertCell().textContent=report.bill?.vendor||"Unknown vendor";row.insertCell().textContent=money(report.bill?.amount||0,report.bill?.currency||"INR");row.insertCell().textContent=report.created_at?new Date(report.created_at).toLocaleDateString():"Date unavailable";}wrap.replaceChildren(table);}
+function renderOverviewBills(reports){const wrap=byId("overview-bills");if(!reports.length){wrap.replaceChildren(node("p","No bills recorded yet.","empty"));return;}const table=node("table",undefined,"simple-table"),thead=table.createTHead().insertRow();for(const title of["Vendor","Amount","Detected"]){const th=node("th",title);th.scope="col";thead.append(th);}const body=table.createTBody();for(const report of reports.slice(0,4)){const row=body.insertRow();row.insertCell().textContent=report.bill?.vendor||"Unknown vendor";row.insertCell().textContent=(report.bill?.amount==null?"—":money(report.bill.amount,report.bill.currency||"INR"));row.insertCell().textContent=report.created_at?new Date(report.created_at).toLocaleDateString():"Date unavailable";}wrap.replaceChildren(table);}
 byId("show-all-bills").addEventListener("click",()=>{showAllBills=!showAllBills;showBills(recentReports);});
 function currencyValues(source,period){return Object.entries(source||{}).map(([currency,value])=>({currency,amount:period?value[period]:value}));}
-function setCurrencyMetric(id,items){const target=byId(id);if(!items.length){target.textContent="—";return;}target.replaceChildren(...items.map(item=>node("span",money(item.amount,item.currency))));target.classList.add("multi");}
-async function refresh(){const version=++refreshVersion;const[run,center,reports]=await Promise.all([request("/status"),request("/controls"),request("/reports")]);if(version!==refreshVersion)return;paused=Boolean(center.paused);syncControls(busy);if(run.run_id&&run.run_id!==runId)watch(run.run_id,run.active);setCurrencyMetric("monthly",currencyValues(run.burn,"monthly"));setCurrencyMetric("annual",currencyValues(run.burn,"annual"));setCurrencyMetric("savings",currencyValues(center.savings));if(!rulesDirty&&!rulesSaving){for(const[key,value]of Object.entries(center.rules))rulesForm.elements[key].value=value;}showBills(reports);latestPending=center.pending||[];const pending=latestPending.filter(item=>!hiddenApprovals.has(item.source+":"+item.id));byId("approval-count").textContent=pending.length;byId("approval-count").hidden=!pending.length;byId("pending-count-label").textContent=`${pending.length} WAITING`;const signature=JSON.stringify(pending);if(signature!==approvalsSignature){approvalsSignature=signature;byId("empty-approvals").hidden=pending.length>0;byId("approvals").replaceChildren(...pending.map(approvalRow));}if(!run.run_id){setRunStatus(paused?"Automatic intake paused.":"Waiting for the next bill check.",false);byId("overview-run-id").textContent="NO RUN SELECTED";byId("live-run-id").textContent="NO RUN SELECTED";if(!stream){eventsReceived=[];runExitCode=null;renderRails();}}}
+function setCurrencyMetric(id,items){const target=byId(id);if(!items.length){target.textContent="0";return;}target.replaceChildren(...items.map(item=>node("span",money(item.amount,item.currency))));target.classList.add("multi");}
+function showApprovals(items){
+  latestPending=items;
+  const pending=items.filter(item=>!hiddenApprovals.has(item.source+":"+item.id));
+  byId("approval-count").textContent=pending.length;
+  byId("approval-count").hidden=!pending.length;
+  byId("pending-count-label").textContent=`${pending.length} WAITING`;
+  const signature=JSON.stringify(pending);
+  if(signature===approvalsSignature)return;
+  approvalsSignature=signature;
+  byId("empty-approvals").hidden=pending.length>0;
+  byId("approvals").replaceChildren(...pending.map(approvalRow));
+}
+async function refresh(){
+  if(resetting)return;
+  const version=++refreshVersion;
+  const [run,center,reports]=await Promise.all([request("/status"),request("/controls"),request("/reports")]);
+  if(resetting||version!==refreshVersion)return;
+  paused=Boolean(center.paused);
+  syncControls(busy);
+  if(!popupSaving)popupPref.checked=center.rules.auto_popup_enabled!==false;
+  if(!rulesDirty&&!rulesSaving){
+    for(const [key,value] of Object.entries(center.rules)){
+      if(rulesForm.elements[key])rulesForm.elements[key].value=value;
+    }
+  }
+  if(run.run_id&&run.run_id!==runId)watch(run.run_id,run.active);
+  if(!run.run_id){
+    if(runId){
+      clearRunView();
+      if(popup.open)popup.close();
+    }
+    setRunStatus(paused?"Automatic intake paused.":"Waiting for the next bill check.");
+  }
+  setCurrencyMetric("monthly",currencyValues(run.burn,"monthly"));
+  setCurrencyMetric("annual",currencyValues(run.burn,"annual"));
+  setCurrencyMetric("savings",currencyValues(center.savings));
+  showBills(reports);
+  showApprovals(center.pending||[]);
+}
+
 setStatus("Loading dashboard…");refresh().then(()=>{if(!runId)setStatus(paused?"Automatic intake is paused.":"Watching for incoming bills.");}).catch(error=>setStatus(error.message,true));setInterval(()=>refresh().catch(error=>{if(!stream)setStatus(error.message,true);}),1500);
 </script>
 </body>

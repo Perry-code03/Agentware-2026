@@ -100,7 +100,10 @@ def test_dashboard_pdf_uses_agent_and_streams_metrics(runner):
             assert response.headers["content-type"].startswith("text/event-stream")
             events = _events(response)
             assert events[-2]["state"] == "COMPLETE"
-            assert events[-1] == {"exit_code": 0}
+            done = events[-1]
+            assert done["exit_code"] == 0 and done["report"]["status"] == "COMPLETED"
+            assert done["report"]["reminder_url"].startswith("/reminders/")
+            assert done["report"] == client.get("/reports").json()[0]
             bill = next(entry for entry in events if "bill" in entry)
             assert bill["bill"]["vendor"] == "Example Utility"
             assert bill["burn"] == {"INR": {"monthly": 100.0, "annual": 1200.0}}
@@ -217,3 +220,35 @@ def test_gemini_35_default_uses_minimal_thinking(monkeypatch):
     assert config["thinkingConfig"] == {"thinkingLevel": "MINIMAL"}
     assert "temperature" not in config
     assert float(extractor.cost) == .000045
+
+
+def test_allowlist_preferences_and_reset_round_trip(runner, tmp_path, monkeypatch):
+    from src.ledger import Ledger
+    from src.schemas import BillRecord, RawEmail
+
+    monkeypatch.setenv("MOCK_MAIL_DIR", str(tmp_path / "mock_mail"))
+    for db in (runner.db, runner.upload_db):
+        Ledger(db).record_bill(RawEmail(message_id="fixture", sender="", subject="", body=""),
+                               BillRecord(vendor="Fresh Vendor", amount=50))
+    with TestClient(create_app(runner), base_url="http://localhost") as client:
+        assert client.get("/rules").json()["auto_popup_enabled"] is True
+        saved = client.post("/rules", json={"auto_popup_enabled": False}).json()
+        assert saved["auto_popup_enabled"] is False
+        assert client.post("/vendors/allow", json={"vendor": "Fresh Vendor"},
+                           headers={"Origin": "https://other.example"}).status_code == 403
+        invalid = client.post("/vendors/allow", json={"vendor": "Fresh Vendor", "support_email": "invalid"})
+        assert invalid.status_code == 422
+        added = client.post("/vendors/allow", json={"vendor": " Fresh Vendor ",
+                                                    "support_email": "finance@vendor.example.invalid"})
+        assert added.json() == {"status": "allowed", "vendor": "Fresh Vendor"}
+        assert Ledger(runner.upload_db, vendor_db=runner.db).is_vendor_allowed("Fresh Vendor")
+        audit_file, = runner.traces.glob("*.jsonl")
+        assert audit.last_event(audit_file)["state"] == "VENDOR_ALLOWLISTED"
+        runner.visible = runner.current = type("FinishedRun", (), {"active": False})()
+        assert client.post("/reset").json() == {"status": "cleared"}
+        assert runner.visible is runner.current is None
+        assert client.get("/reports").json() == []
+        assert client.get("/events").status_code == 404
+        assert client.get("/rules").json()["auto_popup_enabled"] is False
+        assert Ledger(runner.db).vendor_support_email("Fresh Vendor") == "finance@vendor.example.invalid"
+        assert audit_file.is_file()

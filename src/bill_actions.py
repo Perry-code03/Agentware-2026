@@ -6,9 +6,8 @@ from typing import TYPE_CHECKING
 from src.actions import create_ics_reminder, send_webhook_alert
 from src.extraction import GeminiError
 from src.planner import run_plan
-from src.policy import GMAIL_DRAFTS, PolicyViolation
+from src.policy import GMAIL_DRAFTS
 from src.pricing import annual_savings, bill_category, monthly_equivalent, plan_offers, summarize_plans
-from src.reports import build_report, save_report
 from src.schemas import BillRecord, CompetitorPlan
 from src.tools import BillTools
 
@@ -21,35 +20,26 @@ _DRAFT_SUBJECT = "Request to review my subscription"
 
 def finish_bill(agent: "BillGuard", bill: BillRecord, flags: list[str], message_id: str,
                 count: int, price_search: Callable) -> None:
-    previous = agent.ledger.previous_bill_amount(bill, message_id)
-    try:
+    if agent.offline_extraction or not agent.policy.is_vendor_allowed(bill.vendor):
         _ensure_reminder(agent, bill)
         if "FREE_TRIAL_EXPIRING" in flags and (
-            agent.local_actions_only or bill.vendor.strip().casefold() not in agent.contacts
+            agent.local_actions_only or not agent.contacts.get(bill.vendor.strip().casefold())
         ):
             _queue_local_cancellation(agent, bill, flags, message_id)
-        if agent.offline_extraction:
+        run_standard_actions(agent, bill, flags, message_id, price_search)
+    else:
+        try:
+            run_gemini_actions(agent, bill, flags, message_id, count)
+        except GeminiError:
+            agent._event("PLANNER_FALLBACK", "Continuing verified bill actions in code")
             run_standard_actions(agent, bill, flags, message_id, price_search)
-        else:
-            try:
-                run_gemini_actions(agent, bill, flags, message_id, count)
-            except (GeminiError, PolicyViolation):
-                agent._event("PLANNER_FALLBACK", "Continuing verified bill actions in code")
-                run_standard_actions(agent, bill, flags, message_id, price_search)
-    except PolicyViolation as error:
-        agent.report_events.append({"state": "POLICY_CHECK", "policy_verdict": "BLOCK",
-                                    "rule_triggered": error.decision.rule_triggered})
-        raise
-    finally:
-        report = build_report(bill, flags, previous, agent.report_events, agent.trace)
-        if not report.actions_taken.draft_body and any(flag in flags for flag in (
-            "PRICE_HIKE", "FREE_TRIAL_EXPIRING", "DUPLICATE_CHARGE",
-        )):
-            report.actions_taken.draft_subject = _DRAFT_SUBJECT
-            report.actions_taken.draft_body = _draft_body(bill, flags)
-            if report.actions_taken.gmail_draft_status == "NOT_CREATED":
-                report.actions_taken.gmail_draft_status = "PREVIEW_ONLY"
-        save_report(agent.ledger.path, message_id, agent.run_id, report)
+        if not any(event.get("reminder_path") for event in agent.report_events):
+            _ensure_reminder(agent, bill)
+    if not any(event.get("draft_body") for event in agent.report_events) and any(
+        flag in flags for flag in ("PRICE_HIKE", "FREE_TRIAL_EXPIRING")
+    ):
+        agent._event("DRAFT_PREVIEW", "A local draft preview is available.", draft_subject=_DRAFT_SUBJECT,
+                     draft_body=_draft_body(bill, flags), gmail_draft_status="PREVIEW_ONLY")
 
 
 def run_gemini_actions(agent: "BillGuard", bill: BillRecord, flags: list[str],
@@ -114,7 +104,7 @@ def run_standard_actions(
 
     agent._state("POLICY_CHECK")
     draft = False
-    if not agent.local_actions_only:
+    if not agent.local_actions_only and agent.contacts.get(bill.vendor.strip().casefold()):
         if flags or any(annual_savings(monthly or 0, plan) >= agent.ledger.preferences.rules().min_annual_savings
                         for plan in plans):
             draft = agent._authorize("save_gmail_draft", vendor=bill.vendor, mailbox=GMAIL_DRAFTS)
@@ -139,6 +129,8 @@ def _queue_local_cancellation(agent: "BillGuard", bill: BillRecord, flags: list[
 
 def _queue_dispute(agent: "BillGuard", bill: BillRecord, flags: list[str], message_id: str) -> None:
     agent._check_kill()
+    if not agent.contacts.get(bill.vendor.strip().casefold()):
+        return
     if not agent._authorize("save_gmail_draft", vendor=bill.vendor, mailbox=GMAIL_DRAFTS):
         return
     body = _draft_body(bill, flags)

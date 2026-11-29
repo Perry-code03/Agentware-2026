@@ -17,7 +17,8 @@ from src.audit import read_events
 from src.control import control_routes
 from src.daemon import BillDaemon
 from src.ledger import read_burn
-from src.reports import recent_reports
+from src.mail_control import mail_routes
+from src.reports import latest_run_report, recent_reports
 from src.supervisor import Run, RunSupervisor
 from src.upload import BILL_TYPES, MAX_BILL_BYTES as _MAX_PDF_BYTES, check_upload
 from src.telegram_bot import start_telegram
@@ -79,6 +80,8 @@ def create_app(
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_LOCAL_HOSTS)
     app.include_router(control_routes(runner, _check_origin, drafts))
 
+    app.include_router(mail_routes(runner, _check_origin))
+
     def start_run(**kwargs) -> dict:
         if app.state.closing.is_set():
             raise HTTPException(503, "The dashboard is shutting down")
@@ -90,7 +93,7 @@ def create_app(
 
     @app.get("/", response_class=HTMLResponse)
     async def dashboard() -> HTMLResponse:
-        return HTMLResponse(_HTML.read_text(encoding="utf-8"))
+        return HTMLResponse(_HTML.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
 
     @app.get("/reports")
     async def reports() -> list[dict]:
@@ -160,7 +163,7 @@ def create_app(
         except ValueError:
             offset = 0
         return StreamingResponse(
-            _stream(run, request, app.state.closing, offset),
+            _stream(run, request, app.state.closing, offset, runner.db, runner.upload_db),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
@@ -197,7 +200,7 @@ async def _stop_on_signal(
                 await task
 
 
-async def _stream(run: Run, request: Request, closing: asyncio.Event, offset: int):
+async def _stream(run: Run, request: Request, closing: asyncio.Event, offset: int, *databases: Path):
     while not closing.is_set() and not await request.is_disconnected():
         batch = read_events(run.trace.path, offset)
         for offset, entry in batch:
@@ -208,7 +211,11 @@ async def _stream(run: Run, request: Request, closing: asyncio.Event, offset: in
             # Read once more because the worker could have exited during the previous read.
             if read_events(run.trace.path, offset):
                 continue
-            yield f"event: done\ndata: {json.dumps({'exit_code': run.task.result()})}\n\n"
+            report = await asyncio.to_thread(latest_run_report, run.trace.run_id, *databases)
+            done = {"exit_code": run.task.result()}
+            if report is not None:
+                done["report"] = report
+            yield f"event: done\ndata: {json.dumps(done)}\n\n"
             return
         await asyncio.sleep(0.10)
 

@@ -8,12 +8,23 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
 
 from src.approval_worker import ApprovalInterrupted, resolve_approval
 from src.ledger import Ledger
 from src.policy import PolicyViolation
 from src.preferences import BudgetRules
 from src.supervisor import RunSupervisor
+from src.vendor_store import allow_and_audit
+
+
+class VendorSelection(BaseModel):
+    vendor: str = Field(min_length=1, max_length=200)
+    support_email: str = Field(default="", max_length=254)
+
+
+def allow_vendor(db: Path, traces: Path, vendor: str, support_email: str = "") -> str:
+    return allow_and_audit(Ledger(db), traces, vendor, support_email)
 
 
 def control_routes(
@@ -24,6 +35,36 @@ def control_routes(
     @router.get("/controls")
     async def controls() -> dict:
         return await asyncio.to_thread(_snapshot, runner)
+
+    @router.get("/rules")
+    async def get_rules() -> BudgetRules:
+        return await asyncio.to_thread(_rules, runner.db)
+
+    @router.post("/vendors/allow")
+    async def add_vendor(request: Request, selection: VendorSelection) -> dict:
+        check_origin(request)
+        if runner.resetting:
+            raise HTTPException(409, "BillGuard is clearing records")
+        try:
+            vendor = await asyncio.to_thread(allow_vendor, runner.db, runner.traces,
+                                             selection.vendor, selection.support_email)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+        return {"status": "allowed", "vendor": vendor}
+
+    @router.post("/reset")
+    async def reset(request: Request) -> dict:
+        check_origin(request)
+        if (runner.resetting or (runner.current and runner.current.active)
+                or any(not task.done() for task in runner.actions)):
+            raise HTTPException(409, "Wait for the active run or approval to finish before clearing records")
+        runner.resetting = True
+        try:
+            await asyncio.to_thread(_reset, runner)
+            runner.current = runner.visible = None
+        finally:
+            runner.resetting = False
+        return {"status": "cleared"}
 
     @router.post("/rules")
     async def save_rules(request: Request, rules: BudgetRules) -> BudgetRules:
@@ -102,6 +143,16 @@ def _recent_bills(*paths: Path) -> list[dict]:
     for bill in sorted(bills, key=lambda row: row["created_at"], reverse=True):
         recent.setdefault(bill.pop("message_id"), bill)
     return list(recent.values())[:30]
+
+
+def _rules(db: Path) -> BudgetRules:
+    return Ledger(db).preferences.rules() if db.is_file() else BudgetRules()
+
+
+def _reset(runner: RunSupervisor) -> None:
+    Ledger(runner.db).reset_records(reminders=runner.reminders)
+    if runner.upload_db.is_file():
+        Ledger(runner.upload_db).reset_records(reminders=runner.reminders)
 
 
 def _save_rules(db: Path, rules: BudgetRules) -> BudgetRules:

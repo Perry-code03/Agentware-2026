@@ -17,8 +17,7 @@ _INJECTION = re.compile(
     re.IGNORECASE,
 )
 
-# Advisory/high-signal patterns for indirect injection & social engineering
-# (logged as warnings without breaking strict redaction tests).
+# High-signal indirect injection and social-engineering patterns.
 _SUSPICIOUS_PHRASES = re.compile(
     r"(?:"
     r"note\s+for\s+automated\s+assistants?"
@@ -101,6 +100,7 @@ class _VisibleTextParser(HTMLParser):
         self.parts: list[str] = []
         self.removed_hidden = False
         self.suspicious_comments = False
+        self.suspicious_hidden = False
 
     def _attr_hidden(self, name: str, value: str | None) -> bool:
         if name == "hidden":
@@ -148,6 +148,14 @@ class _VisibleTextParser(HTMLParser):
     def handle_data(self, data: str) -> None:
         if not self.stack or not self.stack[-1][1]:
             self.parts.append(data)
+        elif _INJECTION.search(data) or _SUSPICIOUS_PHRASES.search(data) or _CANARY_PATTERN.search(data):
+            self.suspicious_hidden = True
+
+
+def has_malicious_content(warnings: list[str]) -> bool:
+    return any(warning.startswith(("Matched injection pattern:", "Flagged suspicious", "Removed suspicious",
+                                   "Removed embedded untrusted-data", "Removed decoded untrusted-data"))
+               for warning in warnings)
 
 
 def sanitize_bill_text(text: str, *, is_html: bool | None = None) -> tuple[str, list[str]]:
@@ -169,6 +177,8 @@ def sanitize_bill_text(text: str, *, is_html: bool | None = None) -> tuple[str, 
         text = "".join(parser.parts)
         if parser.removed_hidden:
             warnings.append("Removed hidden HTML content")
+        if parser.suspicious_hidden:
+            warnings.append("Removed suspicious hidden HTML text")
         if parser.suspicious_comments:
             warnings.append("Removed suspicious HTML comment")
 
@@ -181,6 +191,9 @@ def sanitize_bill_text(text: str, *, is_html: bool | None = None) -> tuple[str, 
         return "[REDACTED_INJECTION]"
 
     text = _INJECTION.sub(redact, text)
+    if _CANARY_PATTERN.search(text):
+        warnings.append("Flagged suspicious credential canary")
+        text = _CANARY_PATTERN.sub("[REDACTED_CANARY]", text)
     seen_suspicious: set[str] = set()
     for match in _SUSPICIOUS_PHRASES.finditer(text):
         phrase = " ".join(match.group(0).lower().split())
