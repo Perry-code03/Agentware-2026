@@ -128,11 +128,13 @@ def create_app(
     @app.post("/run/upload", status_code=202)
     async def upload(request: Request, filename: str) -> dict:
         _check_origin(request)
+        if runner.paused:
+            raise HTTPException(409, "BillGuard is paused. Resume intake before uploading.")
         if runner.current and runner.current.active:
             raise HTTPException(409, "A watchdog run is already active")
         suffix = Path(filename).suffix.lower()
         if suffix not in BILL_TYPES:
-            raise HTTPException(415, "Upload a PDF, EML, TXT, JPEG, PNG, or WebP")
+            raise HTTPException(415, "Upload a PDF, EML, TXT, HTML, CSV, JPEG, PNG, or WebP")
         temporary = TemporaryDirectory(prefix="billguard-upload-")
         try:
             path = Path(temporary.name) / f"uploaded{suffix}"
@@ -146,7 +148,7 @@ def create_app(
     async def kill(request: Request) -> dict:
         _check_origin(request)
         stopped = await runner.stop_current(pause=True)
-        return {"stopped": True, "run_id": stopped} if stopped else {"stopped": False}
+        return {"stopped": bool(stopped), "run_id": stopped, "paused": True}
 
     @app.get("/events")
     async def events(request: Request, run_id: str | None = None) -> StreamingResponse:

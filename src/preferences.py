@@ -1,19 +1,21 @@
-"""SQLite storage for budget settings, review items, and savings projections."""
+"""SQLite storage for budget settings, cryptographically bound approvals, and savings."""
 
+import imaplib
 import os
 import sqlite3
 from collections.abc import Callable
 from contextlib import closing
 from datetime import UTC, datetime
 from decimal import Decimal
-from email.message import EmailMessage
-from email.policy import SMTP
+from hashlib import sha256
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 from pydantic import Field
 
+from src.actions import save_gmail_draft
 from src.audit import Trace, last_event
+from src.draft_export import export_draft
+from src.firewall import scrub_outbound_text
 from src.policy import PolicyEngine, PolicyViolation
 from src.schemas import StrictRecord
 
@@ -37,7 +39,9 @@ INSERT OR IGNORE INTO user_rules (id) VALUES (1);
 CREATE TABLE IF NOT EXISTS pending_approvals (
     id INTEGER PRIMARY KEY, run_id TEXT NOT NULL, message_id TEXT NOT NULL,
     vendor TEXT NOT NULL, action_type TEXT NOT NULL, summary TEXT NOT NULL,
-    recipient TEXT NOT NULL, draft_body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'PENDING'
+    recipient TEXT NOT NULL, draft_body TEXT NOT NULL,
+    payload_sha256 TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'PENDING'
         CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
     created_at TEXT NOT NULL, decided_at TEXT, export_path TEXT,
     UNIQUE (message_id, action_type)
@@ -47,6 +51,17 @@ CREATE TABLE IF NOT EXISTS bill_savings (
     annual_savings REAL NOT NULL CHECK (annual_savings >= 0)
 );
 """
+
+
+def _payload_hash(vendor: str, action_type: str, recipient: str, draft_body: str) -> str:
+    canonical = f"{vendor.strip().casefold()}|{action_type}|{recipient.strip()}|{draft_body}"
+    return sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _ensure_payload_hash_column(connection: sqlite3.Connection) -> None:
+    cols = {row[1] for row in connection.execute("PRAGMA table_info(pending_approvals)")}
+    if cols and "payload_sha256" not in cols:
+        connection.execute("ALTER TABLE pending_approvals ADD COLUMN payload_sha256 TEXT NOT NULL DEFAULT ''")
 
 
 def read_rules(connection: sqlite3.Connection) -> BudgetRules:
@@ -63,6 +78,9 @@ def read_rules(connection: sqlite3.Connection) -> BudgetRules:
 class Preferences:
     def __init__(self, connect: Callable[[], sqlite3.Connection]) -> None:
         self.connect = connect
+        with closing(self.connect()) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            _ensure_payload_hash_column(connection)
 
     def rules(self) -> BudgetRules:
         with closing(self.connect()) as connection:
@@ -83,14 +101,16 @@ class Preferences:
         *, recipient: str = "", draft_body: str = "",
     ) -> None:
         PolicyEngine().check_action("queue_human_approval")
+        safe_body, _ = scrub_outbound_text(draft_body)
+        digest = _payload_hash(vendor, action_type, recipient, safe_body)
         with closing(self.connect()) as connection, connection:
             connection.execute(
                 """
                 INSERT INTO pending_approvals
-                    (run_id, message_id, vendor, action_type, summary, recipient, draft_body, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(message_id, action_type) DO NOTHING
+                    (run_id, message_id, vendor, action_type, summary, recipient, draft_body, payload_sha256, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(message_id, action_type) DO NOTHING
                 """,
-                (run_id, message_id, vendor, action_type, summary, recipient, draft_body, _now()),
+                (run_id, message_id, vendor, action_type, summary, recipient, safe_body, digest, _now()),
             )
 
     def pending(self) -> list[dict]:
@@ -98,7 +118,7 @@ class Preferences:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
                 """
-                SELECT id, vendor, action_type, summary, recipient, draft_body, status
+                SELECT id, vendor, action_type, summary, recipient, draft_body, payload_sha256, status
                 FROM pending_approvals WHERE status='PENDING' ORDER BY id LIMIT 100
                 """
             )
@@ -114,8 +134,17 @@ class Preferences:
                 raise LookupError("Approval item not found")
             if item["status"] != "PENDING":
                 raise ValueError("Approval item has already been resolved")
+
+            stored_hash = item["payload_sha256"] if "payload_sha256" in item.keys() else ""
+            if approve and stored_hash:
+                expected_hash = _payload_hash(item["vendor"], item["action_type"], item["recipient"], item["draft_body"])
+                if stored_hash != expected_hash:
+                    raise PolicyViolation("APPROVAL_PAYLOAD_TAMPERED")
+
             status = "APPROVED" if approve else "REJECTED"
-            export = _export_draft(item, drafts) if approve and item["recipient"] else None
+            db_path = connection.execute("PRAGMA database_list").fetchone()[2]
+            namespace = sha256(db_path.encode("utf-8")).hexdigest()[:12]
+            export = export_draft(item, drafts, namespace) if approve and item["recipient"] else None
             connection.execute(
                 "UPDATE pending_approvals SET status=?, decided_at=?, export_path=? WHERE id=?",
                 (status, _now(), str(export) if export else None, identifier),
@@ -125,9 +154,16 @@ class Preferences:
             trace.append(
                 f"HUMAN_{status}", f"{item['action_type']} for {item['vendor']}",
                 policy_verdict=decision.verdict, approval_id=identifier,
+                payload_sha256=stored_hash or None,
                 tokens_used=latest.get("tokens_used", 0), cost_usd=latest.get("cost_usd", 0),
             )
-        return {"id": identifier, "status": status, "draft": export.name if export else None}
+        gmail_appended = _append_approved_draft(item, trace, latest) if export else False
+        return {
+            "id": identifier,
+            "status": status,
+            "draft": export.name if export else None,
+            "gmail_draft_appended": gmail_appended,
+        }
 
     def record_savings(self, message_id: str, annual: float) -> None:
         with closing(self.connect()) as connection, connection:
@@ -155,30 +191,22 @@ class Preferences:
             return {currency: float(round(Decimal(str(total)), 2)) for currency, total in rows}
 
 
-def _export_draft(item: sqlite3.Row, directory: Path) -> Path:
-    PolicyEngine().check_action("export_approval_draft")
-    if item["action_type"] != "gmail_draft":
-        raise PolicyViolation("INVALID_DRAFT_APPROVAL")
-    message = EmailMessage(policy=SMTP)
-    message["To"] = item["recipient"]
-    sender = os.getenv("IMAP_USER", "").strip()
-    if "@" in sender and not any(char.isspace() for char in sender):
-        message["From"] = sender
-    message["Date"] = datetime.now(UTC)
-    message["X-Unsent"] = "1"
-    message["Subject"] = "Request to review my subscription"
-    message.set_content(item["draft_body"])
-    directory.mkdir(parents=True, exist_ok=True)
-    target = directory / f"billguard-approval-{item['id']}.eml"
-    with NamedTemporaryFile(dir=directory, delete=False) as temporary:
-        temporary.write(message.as_bytes())
-    path = Path(temporary.name)
-    try:
-        path.replace(target)
-    finally:
-        path.unlink(missing_ok=True)
-    return target
-
-
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+def _append_approved_draft(item, trace, latest) -> bool:
+    if not all(os.getenv(name) for name in ("IMAP_HOST", "IMAP_USER", "IMAP_APP_PASSWORD")):
+        return False
+    trace.append("GMAIL_DRAFT_ATTEMPT", "Gmail draft requested from the provider",
+                 tokens_used=latest.get("tokens_used", 0), cost_usd=latest.get("cost_usd", 0))
+    try:
+        appended = save_gmail_draft(item["recipient"], "Request to review my subscription",
+                                    item["draft_body"], vendor=item["vendor"])
+    except (PolicyViolation, OSError, imaplib.IMAP4.error, RuntimeError, ValueError):
+        trace.append("GMAIL_DRAFT_FAILED", "Local draft is available for manual follow-up",
+                     tokens_used=latest.get("tokens_used", 0), cost_usd=latest.get("cost_usd", 0))
+        return False
+    if appended:
+        trace.append("GMAIL_DRAFT_SAVED", "Draft stored in Gmail",
+                     tokens_used=latest.get("tokens_used", 0), cost_usd=latest.get("cost_usd", 0))
+    return appended

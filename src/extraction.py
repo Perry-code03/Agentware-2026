@@ -1,17 +1,18 @@
-"""Extract a validated bill locally or with a budgeted Gemini request."""
+"""Extract a validated bill locally or with a budgeted Gemini request, plus math forensics."""
 
 import os
-import re
-from collections.abc import Callable
 from base64 import b64encode
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
 import httpx
 
+from src.egress import scrub_model_request, scrub_outbound_text
+from src.invoice_math import audit_bill_math as audit_bill_math
+from src.local_extraction import extract_local as extract_local
 from src.invoice_response import BILL_SCHEMA, UnusableBill, decode_bill
-from src.money import AMOUNT, parse_amount
 from src.policy import PolicyEngine
 from src.schemas import BillRecord
 from src.upload import BILL_TYPES
@@ -33,61 +34,15 @@ _INSTRUCTION = (
     "For a bill or renewal return is_bill=true. Extract vendor, amount and currency only if stated in the text. "
     "Use three-letter currency codes. Never guess or use zero for a missing charge. "
     "Optional: plan_name, billing_cycle, renewal_date (YYYY-MM-DD), is_free_trial "
-    "(boolean), trial_end_date (YYYY-MM-DD), support_email. Omit missing fields."
+    "(boolean), trial_end_date (YYYY-MM-DD), support_email, subtotal (number), "
+    "tax_amount (number). Omit missing fields."
 )
+
 
 
 def gemini_key() -> str:
     return os.getenv("LLM_API_KEY", "").strip()
 
-
-def extract_local(text: str) -> BillRecord:
-    def field(label: str) -> str | None:
-        match = re.search(rf"^{label}:[ \t]*([^\r\n]+)", text, re.I | re.M)
-        return match[1].strip() if match else None
-
-    def labeled_date(label: str) -> date | None:
-        iso = r"(\d{4})\s*-\s*(\d{2})\s*-\s*(\d{2})\b"
-        match = re.search(rf"^{label}[ \t]*:\s*{iso}", text, re.I | re.M)
-        if not match:
-            return None
-        try:
-            return date(*(int(part) for part in match.groups()))
-        except ValueError as error:
-            raise ValueError(f"Invalid invoice date: {error}") from None
-
-    vendor = field("Vendor")
-    due = labeled_date(r"(?:Renewal\s*/\s*Due|Due|Renewal)\s+Date")
-    trial = labeled_date(r"(?:Free\s+)?Trial\s+End(?:\s*/\s*Auto[-\s]*Charge)?\s+Date")
-    code = r"(?:[A-Z]{3}|\u20b9|\$|\u00a3|\u20ac)"
-    amount = rf"(?:(?P<currency>{code})\s*(?P<price>{AMOUNT})|(?P<after>{AMOUNT})\s*(?P<suffix>{code}))"
-    labels = (
-        r"Total\s+Due(?:\s*\([^)]+\))?\s*:?", r"renew\s+at", r"Amount\s+Due\s*:?",
-    )
-    if trial:
-        labels = (
-            r"will\s+(?:automatically\s+)?be\s+charged",
-            r"(?:post[-\s]+trial\s+)?(?:auto[-\s]*charge|amount\s+after\s+(?:the\s+)?trial)\s*:",
-            r"post[-\s]+trial\s+auto[-\s]*charge\)\s*\d{4}\s*-\s*\d{2}\s*-\s*\d{2}",
-            *labels,
-        )
-    for label in labels:
-        match = re.search(rf"\b{label}\s*{amount}", text, re.I)
-        if match:
-            break
-    if not vendor or not match:
-        raise ValueError("Local extraction needs a Vendor label and a readable amount due")
-    symbol = match["currency"] or match["suffix"]
-    currency = {"\u20b9": "INR", "$": "USD", "\u00a3": "GBP", "\u20ac": "EUR"}.get(symbol, symbol.upper())
-    support = re.search(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", text, re.I)
-    cycle = field("Billing Cycle") or "monthly"
-    return BillRecord(
-        vendor=vendor, plan_name=field("Plan Name"),
-        amount=parse_amount(match["price"] or match["after"]), currency=currency,
-        billing_cycle=cycle.split(" (", 1)[0].casefold(),
-        renewal_date=due, is_free_trial=trial is not None, trial_end_date=trial,
-        support_email=support[0] if support else None,
-    )
 
 class GeminiError(RuntimeError):
     def __init__(self, detail: str, *, status: int | None = None) -> None:
@@ -108,8 +63,9 @@ class GeminiExtractor:
         self.model = ""
 
     def extract(self, text: str, emails_processed: int) -> BillRecord:
+        scrubbed, _ = scrub_outbound_text(text)
         request = {
-            "contents": [{"parts": [{"text": text}]}],
+            "contents": [{"parts": [{"text": scrubbed}]}],
             "systemInstruction": {"parts": [{"text": _INSTRUCTION}]},
         }
         try:
@@ -141,7 +97,6 @@ class GeminiExtractor:
         if configured not in _RATES:
             raise GeminiError("Use gemini-3.5-flash-lite, gemini-2.5-flash, or gemini-2.5-flash-lite for LLM_MODEL")
 
-        # The original model aliases a different API and pricing contract after its shutdown.
         if not self.model:
             self.model = (_LITE_MODEL if configured == _LEGACY_FLASH and datetime.now(UTC).date() >= _FLASH_END
                           else configured)
@@ -195,7 +150,7 @@ class GeminiExtractor:
 
     def _post(self, operation: str, data: dict, headers: dict) -> dict:
         try:
-            response = httpx.post(f"{_BASE}/{self.model}:{operation}", json=data, headers=headers, timeout=20)
+            response = httpx.post(f"{_BASE}/{self.model}:{operation}", json=scrub_model_request(data), headers=headers, timeout=20)
             response.raise_for_status()
             return response.json()
         except httpx.HTTPStatusError as error:

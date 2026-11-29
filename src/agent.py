@@ -1,22 +1,20 @@
 """Run BillGuard's unattended pipeline from Gmail or a local bill."""
 
-import argparse
-import asyncio
 import imaplib
 from pathlib import Path
-
-from dotenv import load_dotenv
 
 from src.actions import vendor_contacts
 from src.audit import Trace
 from src.bill_actions import finish_bill
 from src.extraction import GeminiError, GeminiExtractor, extract_local, gemini_key
-from src.firewall import sanitize_bill_text
+from src.invoice_math import audit_bill_math
 from src.invoice_response import UnusableBill
 from src.ledger import Ledger
 from src.policy import MAX_EMAILS_PER_RUN, PolicyEngine, PolicyViolation
 from src.pricing import find_cheaper_plans
 from src.schemas import RawEmail
+from src.review_intake import prepare_document, review_document
+from src.stop import stopped
 from src.watcher import IMAPFailure, fetch_unread_bills_imap, load_local_file, looks_like_bill
 
 
@@ -60,7 +58,7 @@ class BillGuard:
         self._check_kill()
 
     def _check_kill(self) -> None:
-        if self.kill_flag.exists():
+        if stopped(self.kill_flag):
             raise RunStopped
 
     def _state(self, name: str) -> None:
@@ -93,7 +91,16 @@ class BillGuard:
                 if self.ledger.is_processed(email.message_id):
                     self._event("DEDUPLICATE", "Message already recorded")
                     continue
-                count += self._process(email, index, mailbox=path is None)
+                try:
+                    count += self._process(email, index, mailbox=path is None)
+                except (ValueError, OSError, RuntimeError) as error:
+                    if path or isinstance(error, (RunStopped, PolicyViolation)):
+                        raise
+                    if self.ledger.jobs.pending(email.message_id) or not isinstance(error, ValueError):
+                        self._event("INPUT_RETRY", "A bill needs retry after an interrupted step")
+                    else:
+                        self.hold_document(email, "Unrecognized email", "Review this unread item or mark it read.",
+                                           "INPUT_REVIEW")
             self._check_kill()
             self._event("COMPLETE", f"{count} bill(s) processed")
             return count
@@ -105,30 +112,24 @@ class BillGuard:
                         rule_triggered=error.decision.rule_triggered)
             raise
         except Exception as error:
-            self._event("FAILED", str(error) if isinstance(error, (GeminiError, IMAPFailure, ValueError)) else type(error).__name__)
+            detail = str(error) if isinstance(error, (GeminiError, IMAPFailure, ValueError)) else type(error).__name__
+            self._event("FAILED", detail, retryable=isinstance(error, (OSError, RuntimeError)))
             raise
 
     def _process(self, email: RawEmail, count: int, *, mailbox: bool) -> bool:
         self.report_events.clear()
-        self._state("FIREWALL_SCAN")
-        clean, warnings = sanitize_bill_text(email.body, is_html=email.is_html)
-        if email.vision_path:
-            if self.offline_extraction:
-                self._event("VISION_SKIPPED", "Gemini vision is required for this image or scanned PDF. "
-                            "Enable LLM_API_KEY or provide a text-based bill.")
-                return False
-            self._state("VISION_TRANSCRIBE")
-            transcription = self.extractor.transcribe(email.vision_path, count)
-            self._check_kill()
-            scanned, scan_warnings = sanitize_bill_text(transcription)
-            clean += "\n" + scanned
-            warnings.extend(scan_warnings)
-        if email.attachment_text:
-            attachment, attachment_warnings = sanitize_bill_text(email.attachment_text, is_html=False)
-            clean += "\n" + attachment
-            warnings.extend(attachment_warnings)
-        self._event("FIREWALL_SCAN", f"{len(warnings)} warning(s)", security_warnings=warnings,
-                    policy_verdict="REDACTED" if warnings else None)
+        if saved := self.ledger.jobs.pending(email.message_id):
+            self._event("RESUME_BILL", "Restored validated bill and pending actions")
+            bill, flags = saved
+            return self._finish(email, bill, flags, count)
+        if email.ingest_error:
+            self.hold_document(email, "Unreadable message attachment", email.ingest_error, "INPUT_REVIEW")
+            return True
+        clean, warnings = prepare_document(self, email, count)
+        if clean is None:
+            return False
+        if review_document(self, email, clean, warnings):
+            return True
 
         if mailbox and not looks_like_bill(email, clean):
             return self._skip_non_bill(email, "No bill keywords or PDF attachment")
@@ -140,13 +141,31 @@ class BillGuard:
                 raise
             return self._skip_non_bill(email, str(error))
         self._event("EXTRACT_BILL_JSON", f"Validated bill record with {model}")
+
+        math_warnings = audit_bill_math(clean, bill)
+        if math_warnings:
+            self._event("BILL_MATH_AUDIT", math_warnings[0], policy_verdict="BLOCK",
+                        rule_triggered="BILL_MATH_MISMATCH", security_warnings=math_warnings)
+            self.hold_document(email, bill.vendor, math_warnings[0], "BILL_TOTAL_REVIEW")
+            return True
+
         self._state("LEDGER_ANOMALY_CHECK")
-        flags = self.ledger.record_bill(email, bill)
+        flags = self.ledger.record_bill(email, bill, defer_completion=True)
         if flags is None:
             self._event("LEDGER_ANOMALY_CHECK", "Message recorded by another run")
             return False
+        return self._finish(email, bill, flags, count)
+
+    def hold_document(self, email, vendor, summary, reason):
+        self._check_kill()
+        self.ledger.preferences.hold(self.run_id, email.message_id, vendor, "review_bill", summary)
+        self.ledger.record_disposition(email)
+        self._event("DOCUMENT_REVIEW", summary, policy_verdict="BLOCK", rule_triggered=reason)
+
+    def _finish(self, email, bill, flags, count):
         burn = self.ledger.burn_rate()
-        if burn.get("INR", {}).get("monthly", 0) > self.ledger.preferences.rules().monthly_budget_cap:
+        budget_cap = self.ledger.preferences.rules().monthly_budget_cap
+        if bill.currency == "INR" and burn.get("INR", {}).get("monthly", 0) > budget_cap:
             flags.append("MONTHLY_BUDGET_EXCEEDED")
         unknown = not self.local_actions_only and bill.vendor.strip().casefold() not in self.contacts
         if unknown:
@@ -159,11 +178,13 @@ class BillGuard:
                     rule_triggered="UNKNOWN_VENDOR_REVIEW" if unknown else None)
 
         finish_bill(self, bill, flags, email.message_id, count, find_cheaper_plans)
+        self._check_kill()
+        self.ledger.jobs.complete(email.message_id)
         return True
 
     def _skip_non_bill(self, email: RawEmail, detail: str) -> bool:
         self._check_kill()
-        self.ledger.mark_ignored(email.message_id)
+        self.ledger.record_disposition(email, redact_metadata=True)
         self._event("SKIPPED_NON_BILL", detail)
         return False
 
@@ -172,7 +193,7 @@ class BillGuard:
             return extract_local(clean), "local parser"
         try:
             return self.extractor.extract(clean, count), self.extractor.model
-        except UnusableBill as error:
+        except (GeminiError, UnusableBill) as error:
             try:
                 return extract_local(clean), "local parser fallback"
             except ValueError:
@@ -186,33 +207,9 @@ class BillGuard:
                         error_type=type(error).__name__)
             return False
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Run one BillGuard watch cycle.")
-    files = parser.add_mutually_exclusive_group()
-    files.add_argument("--eml-file", type=Path)
-    files.add_argument("--pdf-file", type=Path)
-    files.add_argument("--bill-file", type=Path)
-    parser.add_argument("--no-llm-fallback", action="store_true", help="Extract locally without Gemini.")
-    parser.add_argument("--local-actions-only", action="store_true", help="Write reminders only.")
-    parser.add_argument("--db", type=Path, default=Path("billguard.db"))
-    args = parser.parse_args()
-    load_dotenv()
 
-    async def run_cli() -> int:
-        from src.supervisor import RunSupervisor
-
-        run = RunSupervisor(db=args.db).start(
-            args.eml_file or args.pdf_file or args.bill_file, offline_extraction=args.no_llm_fallback,
-            local_actions_only=args.local_actions_only,
-        )
-        return await run.task
-
-    try:
-        status = asyncio.run(run_cli())
-    except KeyboardInterrupt:
-        status = 130
-    if status:
-        raise SystemExit(status)
 
 if __name__ == "__main__":
+    from src.cli import main
+
     main()

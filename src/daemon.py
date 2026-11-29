@@ -13,7 +13,7 @@ from src.supervisor import Run, RunSupervisor
 from src.watcher import imap_settings
 
 _LOG = logging.getLogger(__name__)
-_SUFFIXES = {".pdf", ".eml", ".png", ".jpg", ".jpeg", ".webp"}
+_SUFFIXES = {".pdf", ".eml", ".txt", ".html", ".htm", ".csv", ".png", ".jpg", ".jpeg", ".webp"}
 
 
 class BillDaemon:
@@ -22,6 +22,7 @@ class BillDaemon:
         self.incoming = incoming
         self.interval = interval
         self.attempted: dict[Path, tuple[int, int]] = {}
+        self.retries: dict[tuple[Path, tuple[int, int]], int] = {}
 
     async def watch(self, closing: asyncio.Event) -> None:
         self.incoming.mkdir(parents=True, exist_ok=True)
@@ -37,7 +38,7 @@ class BillDaemon:
                 continue
 
     def paused(self) -> bool:
-        return self.runner.automation_paused or self.runner.kill_flag.exists()
+        return self.runner.paused
 
     def next_file(self) -> tuple[Path, tuple[int, int]] | None:
         candidates = []
@@ -51,6 +52,7 @@ class BillDaemon:
             if path.is_file() and time.time() - stat.st_mtime >= 1:
                 candidates.append((path, (stat.st_size, stat.st_mtime_ns)))
         self.attempted = {path: signature for path, signature in self.attempted.items() if path.exists()}
+        self.retries = {key: value for key, value in self.retries.items() if key in candidates}
         return next(((path, signature) for path, signature in sorted(candidates)
                      if self.attempted.get(path) != signature), None)
 
@@ -66,7 +68,10 @@ class BillDaemon:
                 if not self.paused():
                     self.archive(path, signature)
             elif status != 130:
-                self.attempted[path] = signature
+                key = (path, signature)
+                self.retries[key] = self.retries.get(key, 0) + 1
+                if not last_event(run.trace.path).get("retryable") or self.retries[key] >= 3:
+                    self.attempted[path] = signature
             return
         if imap_configured():
             run = self.runner.start(background_poll=True)
@@ -110,6 +115,7 @@ def _processed(run: Run) -> bool:
     offset = 0
     while batch := read_events(run.trace.path, offset):
         offset = batch[-1][0]
-        if any(event.get("bill") or event["detail"] == "Message already recorded" for _, event in batch):
+        if any(event.get("bill") or event["state"] in {"DOCUMENT_REVIEW"}
+               or event["detail"] == "Message already recorded" for _, event in batch):
             return True
     return False

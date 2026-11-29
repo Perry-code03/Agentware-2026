@@ -28,6 +28,8 @@ BILL_SCHEMA = {
         "is_free_trial": {"type": "boolean"},
         "trial_end_date": {"type": "string", "format": "date"},
         "support_email": {"type": "string"},
+        "subtotal": {"type": "number", "minimum": 0},
+        "tax_amount": {"type": "number", "minimum": 0},
     },
     "required": ["is_bill"],
     "additionalProperties": False,

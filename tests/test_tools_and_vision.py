@@ -191,7 +191,7 @@ def test_calendar_and_review_tools_are_policy_gated(tmp_path):
 
 def test_telegram_picks_photo_and_submits_vision_job():
     async def scenario():
-        runner = SimpleNamespace(current=None, start=Mock(return_value=object()))
+        runner = SimpleNamespace(current=None, start=Mock(return_value=object()), paused=False, track_action=Mock())
         bot = telegram_bot.TelegramBot(None, 42, runner)
         bot._deliver = AsyncMock()
         await bot.handle({"chat": {"id": 42, "type": "private"}, "photo": [

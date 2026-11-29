@@ -1,4 +1,7 @@
 .env
+.env.*
+!.env.example
+.DS_Store
 .venv/
 venv/
 __pycache__/
@@ -6,8 +9,13 @@ __pycache__/
 *.db
 *.sqlite3
 kill.flag
+kill.flag.paused
 .pytest_cache/
 
 incoming_bills/*
 !incoming_bills/.gitkeep
 drafts/
+/reminders/
+/traces/
+
+*.jsonl.lock

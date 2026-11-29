@@ -20,6 +20,10 @@ class RawEmail(StrictRecord):
     has_pdf_attachment: bool = False
     is_html: bool = False
     vision_path: Path | None = None
+    html_scan_body: str = ""
+    encoding_warnings: list[str] = Field(default_factory=list)
+    file_suffix: str = ""
+    ingest_error: str | None = None
 
 
 class BillRecord(StrictRecord):
@@ -32,6 +36,8 @@ class BillRecord(StrictRecord):
     is_free_trial: bool = False
     trial_end_date: date | None = None
     support_email: str | None = None
+    subtotal: float | None = Field(default=None, ge=0)
+    tax_amount: float | None = Field(default=None, ge=0)
 
 
 class CompetitorPlan(StrictRecord):

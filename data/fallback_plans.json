@@ -106,6 +106,31 @@
         "currency": "EUR",
         "url": "https://support.apple.com/es-es/108047"
       }
+    ],
+    "energy": [
+      {
+        "provider": "Octopus Energy",
+        "plan_name": "12M Fixed Tariff (UK reference)",
+        "monthly_price": 98.5,
+        "currency": "GBP",
+        "url": "https://octopus.energy/tariffs/"
+      },
+      {
+        "provider": "EDF Energy",
+        "plan_name": "Essentials 1Yr Fixed (UK reference)",
+        "monthly_price": 102.0,
+        "currency": "GBP",
+        "url": "https://www.edfenergy.com/gas-and-electricity"
+      }
+    ],
+    "utilities": [
+      {
+        "provider": "Ofwat Reference",
+        "plan_name": "Standard Metered Water Tariff (UK reference)",
+        "monthly_price": 26.5,
+        "currency": "GBP",
+        "url": "https://www.ofwat.gov.uk/households/your-water-bill/"
+      }
     ]
   }
 }

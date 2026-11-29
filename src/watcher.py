@@ -1,4 +1,4 @@
-"""Read bills from Gmail or load them from local files."""
+"""Read bills from Gmail or load them from local files with encoding resilience."""
 
 import imaplib
 import os
@@ -19,7 +19,7 @@ from pypdf.errors import PyPdfError
 
 from src.policy import MAX_EMAILS_PER_RUN, PolicyEngine
 from src.schemas import RawEmail
-from src.upload import BILL_TYPES, IMAGE_TYPES, check_upload
+from src.upload import BILL_TYPES, IMAGE_TYPES, MAX_BILL_BYTES, check_upload
 
 
 IMAP_SETTINGS = ("IMAP_HOST", "IMAP_PORT", "IMAP_USER", "IMAP_APP_PASSWORD")
@@ -61,6 +61,8 @@ def _pdf_text(content: bytes) -> str:
 
 
 def _pdf_content(reader: PdfReader) -> tuple[str, bool]:
+    if len(reader.pages) > 100:
+        raise ValueError("Bill PDF exceeds 100 pages")
     text = "\n".join(page.extract_text() or "" for page in reader.pages)
     if len("".join(text.split())) >= 40:
         return text, False
@@ -79,21 +81,34 @@ def looks_like_bill(email: RawEmail, clean_text: str) -> bool:
     return email.has_pdf_attachment or bool(_BILL_KEYWORDS.search(f"{email.subject}\n{clean_text}"))
 
 
+def _decode_text_bytes(content: bytes) -> tuple[str, list[str]]:
+    """Decode text bytes as UTF-8, falling back cleanly to Windows-1252 with a warning."""
+    try:
+        return content.decode("utf-8-sig"), []
+    except UnicodeDecodeError:
+        decoded = content.decode("cp1252", errors="replace")
+        return decoded, [
+            "ENCODING_MISMATCH: File failed strict UTF-8 decoding; recovered using Windows-1252 (cp1252)"
+        ]
+
+
 def _parse_email(content: bytes) -> RawEmail:
+    if len(content) > MAX_BILL_BYTES * 2:
+        raise ValueError("Email exceeds the input limit")
     message: EmailMessage = BytesParser(policy=policy.default).parsebytes(content)
-    body = message.get_body(preferencelist=("plain", "html"))
-    attachments = []
-    has_pdf = False
-    for part in message.iter_attachments():
-        if part.get_content_type() != "application/pdf" and not (part.get_filename() or "").lower().endswith(".pdf"):
-            continue
-        has_pdf = True
-        payload = part.get_payload(decode=True)
-        if isinstance(payload, bytes) and payload:
-            try:
-                attachments.append(_pdf_text(payload))
-            except PyPdfError:
-                continue
+    plain = message.get_body(preferencelist=("plain",))
+    html = message.get_body(preferencelist=("html",))
+    body = plain or html
+    html_scan = ""
+    if plain is not None and html is not None and html is not plain:
+        html_scan = html.get_content(errors="replace")
+    pdf_parts = [
+        part for part in message.iter_attachments()
+        if part.get_content_type() == "application/pdf"
+        or (part.get_filename() or "").lower().endswith(".pdf")
+    ]
+    has_pdf = bool(pdf_parts)
+    attachments = [_pdf_text(part.get_payload(decode=True) or b"") for part in pdf_parts]
     return RawEmail(
         message_id=str(message.get("Message-ID", "")).strip() or _file_id(content),
         sender=str(message.get("From", "")),
@@ -101,6 +116,8 @@ def _parse_email(content: bytes) -> RawEmail:
         body=body.get_content(errors="replace") if body else "",
         attachment_text="\n".join(attachments), has_pdf_attachment=has_pdf,
         is_html=body is not None and body.get_content_type() == "text/html",
+        html_scan_body=html_scan,
+        file_suffix=".eml",
     )
 
 
@@ -113,20 +130,33 @@ def load_local_file(path: str | Path) -> RawEmail:
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix not in BILL_TYPES:
-        raise ValueError("Supported bill files: PDF, EML, TXT, JPEG, PNG, and WebP")
+        raise ValueError("Supported bill files: PDF, EML, TXT, HTML, CSV, JPEG, PNG, and WebP")
     PolicyEngine().check_action("load_local_file")
+    if path.stat().st_size > MAX_BILL_BYTES:
+        raise ValueError("Bill files are limited to 15 MiB")
     content = path.read_bytes()
     if suffix == ".eml":
         return _parse_email(content)
+    encoding_warnings: list[str] = []
+    is_html = suffix in {".html", ".htm"}
     if suffix == ".pdf":
         body, scan = _pdf_content(PdfReader(BytesIO(content)))
     elif suffix in IMAGE_TYPES:
         check_upload(path)
         body, scan = "", True
     else:
-        body, scan = content.decode("utf-8-sig"), False
-    return RawEmail(message_id=_file_id(content), sender="", subject=path.name,
-                    body=body, vision_path=path if scan else None)
+        body, encoding_warnings = _decode_text_bytes(content)
+        scan = False
+    return RawEmail(
+        message_id=_file_id(content),
+        sender="",
+        subject=path.name,
+        body=body,
+        is_html=is_html,
+        vision_path=path if scan else None,
+        encoding_warnings=encoding_warnings,
+        file_suffix=suffix,
+    )
 
 
 def _require_ok(status: str, operation: str) -> None:
@@ -152,12 +182,18 @@ def fetch_unread_bills_imap(
         status, results = connection.uid("SEARCH", None, "UNSEEN")
         _require_ok(status, "search")
         for uid in (results[0] or b"").split():
+            message_id = ""
             if is_processed:
                 header = _fetch_bytes(connection, uid, "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
                 message_id = str(BytesParser(policy=policy.default).parsebytes(header).get("Message-ID", "")).strip()
                 if message_id and is_processed(message_id):
                     continue
-            bill = _parse_email(_fetch_bytes(connection, uid, "(BODY.PEEK[])"))
+            content = _fetch_bytes(connection, uid, "(BODY.PEEK[])")
+            try:
+                bill = _parse_email(content)
+            except (PyPdfError, ValueError, TypeError, NotImplementedError):
+                bill = RawEmail(message_id=message_id or _file_id(content), sender="", subject="", body="",
+                                ingest_error="Unreadable email or attachment. Inspect the original message.")
             if is_processed and is_processed(bill.message_id):
                 continue
             bills.append(bill)
