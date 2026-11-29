@@ -21,6 +21,7 @@ from src.reports import recent_reports
 from src.supervisor import Run, RunSupervisor
 from src.upload import BILL_TYPES, MAX_BILL_BYTES as _MAX_PDF_BYTES, check_upload
 from src.telegram_bot import start_telegram
+from src.watcher import load_monitor_env
 
 _HTML = Path(__file__).with_name("dashboard.html")
 _LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
@@ -59,7 +60,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        load_dotenv()
+        load_monitor_env(load_dotenv)
         closing = asyncio.Event()
         app.state.closing = closing
         originals = _install_signal_handlers(closing)

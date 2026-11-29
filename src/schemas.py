@@ -17,6 +17,7 @@ class RawEmail(StrictRecord):
     subject: str
     body: str
     attachment_text: str = ""
+    has_pdf_attachment: bool = False
     is_html: bool = False
     vision_path: Path | None = None
 

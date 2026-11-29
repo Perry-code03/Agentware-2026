@@ -165,7 +165,8 @@ def test_daemon_skips_placeholder_imap(runner, tmp_path, monkeypatch, user, pass
 @pytest.mark.parametrize(("status", "states", "published"), [
     (0, ["INGEST", "COMPLETE"], False),
     (1, ["INGEST", "FAILED"], False),
-    (0, ["INGEST", "DEDUPLICATE", "COMPLETE"], True),
+    (0, ["INGEST", "DEDUPLICATE", "SKIPPED_NON_BILL", "COMPLETE"], False),
+    (0, ["INGEST", "DEDUPLICATE", "LEDGER_ANOMALY_CHECK", "COMPLETE"], True),
 ])
 def test_background_imap_publishes_only_when_it_finds_a_bill(
     runner, tmp_path, monkeypatch, caplog, status, states, published,
@@ -178,7 +179,8 @@ def test_background_imap_publishes_only_when_it_finds_a_bill(
         arguments = json.loads(argv[-1])
         trace = Trace(runner.traces, arguments["run_id"])
         for state in states:
-            trace.append(state)
+            data = {"bill": {"vendor": "Fixture"}} if state == "LEDGER_ANOMALY_CHECK" else {}
+            trace.append(state, **data)
         return SimpleNamespace(poll=lambda: status, returncode=status)
 
     monkeypatch.setattr("src.supervisor.subprocess.Popen", worker)

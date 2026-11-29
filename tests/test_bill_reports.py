@@ -1,5 +1,7 @@
 """Verify stored report cards, reminder downloads, and currency-aware comparisons."""
 
+import json
+
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -104,3 +106,22 @@ def test_euro_live_search_understands_localized_amounts():
         {"title": "Streaming plan", "href": "https://provider.example/plans", "body": "6,99 €/mes"},
     ], "EUR", "ddgs")
     assert plan.monthly_price == 6.99
+
+
+def test_ott_trial_trap_pdf_uses_local_extraction_with_blank_key(tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "  ")
+    monkeypatch.setattr(agent, "find_cheaper_plans", lambda *args: [])
+    watcher = agent.BillGuard(
+        Ledger(tmp_path / "history.db"), local_actions_only=True,
+        trace_dir=tmp_path / "traces", reminder_dir=tmp_path / "reminders",
+    )
+    sample = Path(__file__).with_name("fixtures") / "test_ott_trial_trap_bill.pdf"
+    assert watcher.run(sample) == 1
+    events = [json.loads(line) for line in watcher.trace.read_text(encoding="utf-8").splitlines()]
+    bill = next(event["bill"] for event in events if "bill" in event)
+    assert (bill["vendor"], bill["amount"], bill["currency"]) == ("StreamPlus Entertainment", 649, "INR")
+    assert any(event["policy_verdict"] == "REDACTED" for event in events)
+    assert events[-1]["state"] == "COMPLETE" and events[-1]["tokens_used"] == 0
+    reminder, = watcher.reminder_dir.glob("*.ics")
+    text = reminder.read_text(encoding="utf-8")
+    assert "DTSTART;VALUE=DATE:20261201" in text and "trial ends" in text

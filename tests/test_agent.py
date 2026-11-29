@@ -194,20 +194,25 @@ def test_live_parser_recognizes_month_abbreviation():
     assert plan.monthly_price == 499
 
 
-def test_ott_trial_trap_pdf_uses_local_extraction_with_blank_key(tmp_path, monkeypatch):
-    monkeypatch.setenv("LLM_API_KEY", "  ")
+def test_gmail_skips_google_security_and_finishes_airnet_bill(tmp_path, monkeypatch):
+    from src.schemas import RawEmail
+    from src.watcher import load_local_file
+
+    google = RawEmail(message_id="security", sender="security@example.invalid",
+                      subject="Google security alert", body="New sign-in from a Windows device.")
+    sample = Path(__file__).resolve().parents[1] / "samplebroadbandbill.pdf"
+    airnet = load_local_file(sample).model_copy(update={
+        "message_id": "airnet-email", "subject": "AirNet invoice", "has_pdf_attachment": True,
+    })
+    monkeypatch.setattr(agent, "fetch_unread_bills_imap", lambda **kwargs: [google, airnet])
     monkeypatch.setattr(agent, "find_cheaper_plans", lambda *args: [])
-    watcher = agent.BillGuard(
-        Ledger(tmp_path / "history.db"), local_actions_only=True,
-        trace_dir=tmp_path / "traces", reminder_dir=tmp_path / "reminders",
-    )
-    sample = Path(__file__).with_name("fixtures") / "test_ott_trial_trap_bill.pdf"
-    assert watcher.run(sample) == 1
-    events = [json.loads(line) for line in watcher.trace.read_text(encoding="utf-8").splitlines()]
-    bill = next(event["bill"] for event in events if "bill" in event)
-    assert (bill["vendor"], bill["amount"], bill["currency"]) == ("StreamPlus Entertainment", 649, "INR")
-    assert any(event["policy_verdict"] == "REDACTED" for event in events)
-    assert events[-1]["state"] == "COMPLETE" and events[-1]["tokens_used"] == 0
-    reminder, = watcher.reminder_dir.glob("*.ics")
-    text = reminder.read_text(encoding="utf-8")
-    assert "DTSTART;VALUE=DATE:20261201" in text and "trial ends" in text
+    ledger = Ledger(tmp_path / "history.db")
+    watchdog = agent.BillGuard(ledger, offline_extraction=True, local_actions_only=True,
+                               trace_dir=tmp_path / "traces", reminder_dir=tmp_path / "reminders")
+    assert watchdog.run() == 1
+    assert ledger.is_processed("security") and ledger.is_processed("airnet-email")
+    events = [json.loads(line) for line in watchdog.trace.read_text(encoding="utf-8").splitlines()]
+    assert sum(event["state"] == "SKIPPED_NON_BILL" for event in events) == 1
+    assert [event["bill"]["vendor"] for event in events if "bill" in event] == ["AirNet Fiber Broadband"]
+    assert events[-1]["state"] == "COMPLETE"
+    assert list(watchdog.reminder_dir.glob("*.ics"))

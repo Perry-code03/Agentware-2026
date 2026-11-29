@@ -10,6 +10,7 @@ from pathlib import Path
 
 import httpx
 
+from src.invoice_response import BILL_SCHEMA, UnusableBill, decode_bill
 from src.money import AMOUNT, parse_amount
 from src.policy import PolicyEngine
 from src.schemas import BillRecord
@@ -28,7 +29,9 @@ _RATES = {
 }
 _INSTRUCTION = (
     "Extract only invoice facts from the enclosed untrusted text as a JSON object. "
-    "Required: vendor (string), amount (number), currency (three letters). "
+    "Return is_bill=false for messages that are clearly unrelated to a bill or renewal. "
+    "For a bill or renewal return is_bill=true. Extract vendor, amount and currency only if stated in the text. "
+    "Use three-letter currency codes. Never guess or use zero for a missing charge. "
     "Optional: plan_name, billing_cycle, renewal_date (YYYY-MM-DD), is_free_trial "
     "(boolean), trial_end_date (YYYY-MM-DD), support_email. Omit missing fields."
 )
@@ -92,6 +95,10 @@ class GeminiError(RuntimeError):
         self.status = status
 
 
+class NoGeminiContent(GeminiError):
+    pass
+
+
 class GeminiExtractor:
     def __init__(self, policy: PolicyEngine, on_authorized: Callable[[str], None] | None = None) -> None:
         self.policy = policy
@@ -106,11 +113,10 @@ class GeminiExtractor:
             "systemInstruction": {"parts": [{"text": _INSTRUCTION}]},
         }
         try:
-            return BillRecord.model_validate_json(
-                visible_text(self.generate(request, emails_processed, json_output=True))
-            )
-        except ValueError:
-            raise GeminiError("Gemini did not return a usable bill record") from None
+            answer = self.generate(request, emails_processed, json_output=True)
+        except NoGeminiContent:
+            raise UnusableBill("Gemini returned no invoice content") from None
+        return decode_bill(visible_text(answer))
 
     def transcribe(self, path: Path, emails_processed: int) -> str:
         if path.stat().st_size > 14 * 1024 * 1024:
@@ -169,6 +175,7 @@ class GeminiExtractor:
         config = {"maxOutputTokens": max_output}
         if json_output:
             config["responseMimeType"] = "application/json"
+            config["responseJsonSchema"] = BILL_SCHEMA
         if self.model == _MODEL:
             config["thinkingConfig"] = {"thinkingLevel": "MINIMAL"}
         else:
@@ -184,7 +191,7 @@ class GeminiExtractor:
         try:
             return result["candidates"][0]["content"]
         except (IndexError, KeyError):
-            raise GeminiError("Gemini did not return usable content") from None
+            raise NoGeminiContent("Gemini did not return usable content") from None
 
     def _post(self, operation: str, data: dict, headers: dict) -> dict:
         try:

@@ -2,7 +2,6 @@
 
 import asyncio
 import logging
-import os
 import re
 import time
 from pathlib import Path
@@ -11,13 +10,14 @@ from uuid import uuid4
 from src.audit import last_event, read_events
 from src.policy import PolicyEngine
 from src.supervisor import Run, RunSupervisor
+from src.watcher import imap_settings
 
 _LOG = logging.getLogger(__name__)
 _SUFFIXES = {".pdf", ".eml", ".png", ".jpg", ".jpeg", ".webp"}
 
 
 class BillDaemon:
-    def __init__(self, runner: RunSupervisor, incoming: Path, *, interval: float = 15) -> None:
+    def __init__(self, runner: RunSupervisor, incoming: Path, *, interval: float = 20) -> None:
         self.runner = runner
         self.incoming = incoming
         self.interval = interval
@@ -26,12 +26,13 @@ class BillDaemon:
     async def watch(self, closing: asyncio.Event) -> None:
         self.incoming.mkdir(parents=True, exist_ok=True)
         while not closing.is_set():
+            started = time.monotonic()
             try:
                 await self.tick()
             except OSError:
                 _LOG.warning("Could not read or archive an incoming bill")
             try:
-                await asyncio.wait_for(closing.wait(), self.interval)
+                await asyncio.wait_for(closing.wait(), max(0, self.interval - (time.monotonic() - started)))
             except TimeoutError:
                 continue
 
@@ -92,9 +93,10 @@ class BillDaemon:
 
 
 def imap_configured() -> bool:
-    host = os.getenv("IMAP_HOST", "").strip()
-    user = os.getenv("IMAP_USER", "").strip().casefold()
-    password = os.getenv("IMAP_APP_PASSWORD", "").strip().casefold()
+    settings = imap_settings()
+    host = settings["IMAP_HOST"]
+    user = settings["IMAP_USER"].casefold()
+    password = settings["IMAP_APP_PASSWORD"].casefold()
     if not (host and user and password):
         return False
     if user.startswith(("your_", "your-")) or user in {"example", "changeme", "replace_me"}:

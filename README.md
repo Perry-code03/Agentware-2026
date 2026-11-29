@@ -94,7 +94,7 @@ Set <code>BILLGUARD_VENDOR_CONTACTS</code> to a JSON object mapping known vendor
 
 ## Hands-free intake and approvals
 
-With Uvicorn running, copy a bill into <code>incoming_bills/</code>. The watcher checks the folder about every 15 seconds, processes supported PDFs, EMLs, and images, and moves successful bills into <code>incoming_bills/processed/</code>. Images and scanned PDFs need a Gemini key. A configured Gmail inbox is also checked when the watcher is idle.
+With Uvicorn running, copy a bill into <code>incoming_bills/</code>. The watcher checks the folder about every 20 seconds, processes supported PDFs, EMLs, and images, and moves successful bills into <code>incoming_bills/processed/</code>. Images and scanned PDFs need a Gemini key. A configured Gmail inbox is also checked when the watcher is idle.
 
 Open **Budget Rules** to adjust the INR monthly spending cap, hike percentage, trial window, and minimum annual savings. **Pending Approvals** holds dispute drafts, unknown-vendor bills, and proposals for review. Rejecting an item leaves an audit event. The **Kill Switch** stops the active worker and pauses automatic intake until you select **Resume watcher**.
 

@@ -131,7 +131,7 @@ class RunSupervisor:
     def _publish_if_found(self, run: Run, offset: int) -> int:
         while batch := read_events(run.trace.path, offset):
             offset = batch[-1][0]
-            if any(event["state"] == "DEDUPLICATE" for _, event in batch):
+            if any(event.get("bill") for _, event in batch):
                 self.visible = run
                 break
         return offset

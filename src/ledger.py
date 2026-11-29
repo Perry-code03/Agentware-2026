@@ -84,6 +84,13 @@ class Ledger:
                 "SELECT 1 FROM processed_messages WHERE message_id = ?", (message_id,)
             ).fetchone() is not None
 
+    def mark_ignored(self, message_id: str) -> None:
+        with closing(self._connect()) as connection, connection:
+            connection.execute(
+                "INSERT OR IGNORE INTO processed_messages (message_id, processed_at) VALUES (?, ?)",
+                (message_id, datetime.now(UTC).isoformat()),
+            )
+
     def previous_bill_amount(self, bill: BillRecord, message_id: str) -> float | None:
         with closing(self._connect()) as connection:
             row = connection.execute(

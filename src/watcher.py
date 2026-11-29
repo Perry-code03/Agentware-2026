@@ -2,8 +2,10 @@
 
 import imaplib
 import os
+import re
 import ssl
 from collections.abc import Callable
+from contextlib import contextmanager
 from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
@@ -11,12 +13,46 @@ from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 from pypdf import PdfReader
+from pypdf.errors import PyPdfError
 
 from src.policy import MAX_EMAILS_PER_RUN, PolicyEngine
 from src.schemas import RawEmail
 from src.upload import BILL_TYPES, IMAGE_TYPES, check_upload
+
+
+IMAP_SETTINGS = ("IMAP_HOST", "IMAP_PORT", "IMAP_USER", "IMAP_APP_PASSWORD")
+_ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+
+
+class IMAPFailure(RuntimeError):
+    """An IMAP error safe to show in the execution stream."""
+
+
+def imap_settings() -> dict[str, str]:
+    settings = dotenv_values(_ENV_FILE)
+    return {name: os.environ.get(name, settings.get(name) or "").strip() for name in IMAP_SETTINGS}
+
+
+def load_monitor_env(load: Callable) -> None:
+    file_settings = [name for name in IMAP_SETTINGS if name not in os.environ]
+    try:
+        load()
+    finally:
+        for name in file_settings:
+            os.environ.pop(name, None)
+
+
+@contextmanager
+def _imap_connection(host: str, port: int, user: str, password: str):
+    try:
+        with imaplib.IMAP4_SSL(host, port=port, ssl_context=ssl.create_default_context(), timeout=30) as connection:
+            connection.login(user, password)
+            yield connection
+    except (imaplib.IMAP4.error, OSError) as error:
+        detail = str(error).replace(user, "[REDACTED]").replace(password, "[REDACTED]")
+        raise IMAPFailure(f"Gmail IMAP: {detail}") from None
 
 
 def _pdf_text(content: bytes) -> str:
@@ -32,21 +68,38 @@ def _pdf_content(reader: PdfReader) -> tuple[str, bool]:
     return text, has_content
 
 
+_BILL_KEYWORDS = re.compile(
+    r"\b(?:bills?|billing|invoices?|renewals?|renewal|renew|auto[-\s]?renew|"
+    r"(?:amount|balance|total|payment)\s+due|subscription\s+charge|trial\s+end)\b",
+    re.IGNORECASE,
+)
+
+
+def looks_like_bill(email: RawEmail, clean_text: str) -> bool:
+    return email.has_pdf_attachment or bool(_BILL_KEYWORDS.search(f"{email.subject}\n{clean_text}"))
+
+
 def _parse_email(content: bytes) -> RawEmail:
     message: EmailMessage = BytesParser(policy=policy.default).parsebytes(content)
     body = message.get_body(preferencelist=("plain", "html"))
-    attachments = [
-        _pdf_text(part.get_payload(decode=True))
-        for part in message.iter_attachments()
-        if part.get_content_type() == "application/pdf"
-        or (part.get_filename() or "").lower().endswith(".pdf")
-    ]
+    attachments = []
+    has_pdf = False
+    for part in message.iter_attachments():
+        if part.get_content_type() != "application/pdf" and not (part.get_filename() or "").lower().endswith(".pdf"):
+            continue
+        has_pdf = True
+        payload = part.get_payload(decode=True)
+        if isinstance(payload, bytes) and payload:
+            try:
+                attachments.append(_pdf_text(payload))
+            except PyPdfError:
+                continue
     return RawEmail(
         message_id=str(message.get("Message-ID", "")).strip() or _file_id(content),
         sender=str(message.get("From", "")),
         subject=str(message.get("Subject", "")),
         body=body.get_content(errors="replace") if body else "",
-        attachment_text="\n".join(attachments),
+        attachment_text="\n".join(attachments), has_pdf_attachment=has_pdf,
         is_html=body is not None and body.get_content_type() == "text/html",
     )
 
@@ -78,7 +131,7 @@ def load_local_file(path: str | Path) -> RawEmail:
 
 def _require_ok(status: str, operation: str) -> None:
     if status != "OK":
-        raise RuntimeError(f"IMAP {operation} failed")
+        raise IMAPFailure(f"IMAP {operation} failed")
 
 
 def fetch_unread_bills_imap(
@@ -86,17 +139,14 @@ def fetch_unread_bills_imap(
 ) -> list[RawEmail]:
     """Fetch up to the run limit from Gmail without marking messages as read."""
     PolicyEngine().check_action("fetch_unread_bills_imap")
-    load_dotenv()
-    host = os.getenv("IMAP_HOST")
-    port = int(os.getenv("IMAP_PORT", "993"))
-    user = os.getenv("IMAP_USER")
-    password = os.getenv("IMAP_APP_PASSWORD")
+    settings = imap_settings()
+    host, user, password = (settings[name] for name in ("IMAP_HOST", "IMAP_USER", "IMAP_APP_PASSWORD"))
+    port = int(settings["IMAP_PORT"] or "993")
     if not host or not user or not password:
-        raise RuntimeError("Set IMAP_HOST, IMAP_USER, and IMAP_APP_PASSWORD before fetching bills")
+        raise IMAPFailure("Set IMAP_HOST, IMAP_USER, and IMAP_APP_PASSWORD before fetching bills")
 
     bills = []
-    with imaplib.IMAP4_SSL(host, port=port, ssl_context=ssl.create_default_context(), timeout=30) as connection:
-        connection.login(user, password)
+    with _imap_connection(host, port, user, password) as connection:
         status, _ = connection.select("INBOX", readonly=True)
         _require_ok(status, "select")
         status, results = connection.uid("SEARCH", None, "UNSEEN")
@@ -121,5 +171,5 @@ def _fetch_bytes(connection: imaplib.IMAP4_SSL, uid: bytes, parts_query: str) ->
     _require_ok(status, "fetch")
     content = next((part[1] for part in parts if isinstance(part, tuple)), None)
     if not isinstance(content, bytes):
-        raise RuntimeError("IMAP fetch returned no email data")
+        raise IMAPFailure("IMAP fetch returned no email data")
     return content

@@ -12,11 +12,12 @@ from src.audit import Trace
 from src.bill_actions import finish_bill
 from src.extraction import GeminiError, GeminiExtractor, extract_local, gemini_key
 from src.firewall import sanitize_bill_text
+from src.invoice_response import UnusableBill
 from src.ledger import Ledger
 from src.policy import MAX_EMAILS_PER_RUN, PolicyEngine, PolicyViolation
 from src.pricing import find_cheaper_plans
 from src.schemas import RawEmail
-from src.watcher import fetch_unread_bills_imap, load_local_file
+from src.watcher import IMAPFailure, fetch_unread_bills_imap, load_local_file, looks_like_bill
 
 
 class RunStopped(RuntimeError):
@@ -87,12 +88,12 @@ class BillGuard:
                       else fetch_unread_bills_imap(is_processed=self.ledger.is_processed))
             self._check_kill()
             count = 0
-            for email in emails[:MAX_EMAILS_PER_RUN]:
+            for index, email in enumerate(emails[:MAX_EMAILS_PER_RUN]):
                 self._state("DEDUPLICATE")
                 if self.ledger.is_processed(email.message_id):
                     self._event("DEDUPLICATE", "Message already recorded")
                     continue
-                count += self._process(email, count)
+                count += self._process(email, index, mailbox=path is None)
             self._check_kill()
             self._event("COMPLETE", f"{count} bill(s) processed")
             return count
@@ -104,10 +105,10 @@ class BillGuard:
                         rule_triggered=error.decision.rule_triggered)
             raise
         except Exception as error:
-            self._event("FAILED", str(error) if isinstance(error, (GeminiError, ValueError)) else type(error).__name__)
+            self._event("FAILED", str(error) if isinstance(error, (GeminiError, IMAPFailure, ValueError)) else type(error).__name__)
             raise
 
-    def _process(self, email: RawEmail, count: int) -> bool:
+    def _process(self, email: RawEmail, count: int, *, mailbox: bool) -> bool:
         self.report_events.clear()
         self._state("FIREWALL_SCAN")
         clean, warnings = sanitize_bill_text(email.body, is_html=email.is_html)
@@ -129,9 +130,15 @@ class BillGuard:
         self._event("FIREWALL_SCAN", f"{len(warnings)} warning(s)", security_warnings=warnings,
                     policy_verdict="REDACTED" if warnings else None)
 
+        if mailbox and not looks_like_bill(email, clean):
+            return self._skip_non_bill(email, "No bill keywords or PDF attachment")
         self._state("EXTRACT_BILL_JSON")
-        bill = extract_local(clean) if self.offline_extraction else self.extractor.extract(clean, count)
-        model = "local parser" if self.offline_extraction else self.extractor.model
+        try:
+            bill, model = self._extract(clean, count)
+        except ValueError as error:
+            if not mailbox:
+                raise
+            return self._skip_non_bill(email, str(error))
         self._event("EXTRACT_BILL_JSON", f"Validated bill record with {model}")
         self._state("LEDGER_ANOMALY_CHECK")
         flags = self.ledger.record_bill(email, bill)
@@ -153,6 +160,23 @@ class BillGuard:
 
         finish_bill(self, bill, flags, email.message_id, count, find_cheaper_plans)
         return True
+
+    def _skip_non_bill(self, email: RawEmail, detail: str) -> bool:
+        self._check_kill()
+        self.ledger.mark_ignored(email.message_id)
+        self._event("SKIPPED_NON_BILL", detail)
+        return False
+
+    def _extract(self, clean: str, count: int):
+        if self.offline_extraction:
+            return extract_local(clean), "local parser"
+        try:
+            return self.extractor.extract(clean, count), self.extractor.model
+        except UnusableBill as error:
+            try:
+                return extract_local(clean), "local parser fallback"
+            except ValueError:
+                raise error from None
 
     def _try_delivery(self, deliver, *args, **kwargs) -> bool:
         try:
