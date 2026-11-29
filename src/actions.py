@@ -13,7 +13,7 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 
 import httpx
-from dotenv import load_dotenv
+from src.config import load_dotenv
 
 from src.firewall import scrub_outbound_text
 from src.policy import GMAIL_DRAFTS, PolicyEngine, PolicyViolation
@@ -30,7 +30,13 @@ def vendor_contacts() -> dict[str, str]:
         for address in contacts.values()
     ):
         raise ValueError("BILLGUARD_VENDOR_CONTACTS must map vendors to single email addresses")
-    return {name.strip().casefold(): address for name, address in contacts.items()}
+    merged = {name.strip().casefold(): address for name, address in contacts.items()}
+    from src import mock_gmail
+    if mock_gmail.is_mock_mode():
+        merged["airnet fiber broadband"] = "billing@airnet.example.invalid"
+        merged["streamplus entertainment"] = "billing@streamplus.example.invalid"
+        merged["cloudvault storage"] = "receipts@cloudvault.example.invalid"
+    return merged
 
 
 def save_gmail_draft(
@@ -44,7 +50,8 @@ def save_gmail_draft(
     if contacts.get(vendor.strip().casefold()) != to_email:
         raise PolicyViolation("VENDOR_RECIPIENT_MISMATCH")
     host, user, password = (os.getenv(key) for key in ("IMAP_HOST", "IMAP_USER", "IMAP_APP_PASSWORD"))
-    if not all((host, user, password)):
+    from src import mock_gmail
+    if mock_gmail.is_mock_mode() or not all((host, user, password)):
         return False
 
     safe_subject, _ = scrub_outbound_text(subject)

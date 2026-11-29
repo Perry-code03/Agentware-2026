@@ -1,6 +1,5 @@
 """Store processed bills and check them against SQLite history."""
 
-import argparse
 import sqlite3
 from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
@@ -11,6 +10,8 @@ from src.intake_jobs import IntakeJobs, SCHEMA as INTAKE_SCHEMA
 from src.preferences import SCHEMA as PREFERENCES_SCHEMA, Preferences, read_rules
 from src.reports import REPORT_SCHEMA
 from src.schemas import BillRecord, RawEmail
+from src.vendor_norm import canonical_vendor
+from src.currency_fx import monthly_amount
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS processed_messages (
@@ -48,6 +49,7 @@ class Ledger:
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path)
         connection.execute("PRAGMA foreign_keys = ON")
+        connection.create_function("vendor_key", 1, canonical_vendor, deterministic=True)
         return connection
 
     def burn_rate(self) -> dict[str, dict[str, float]]:
@@ -92,7 +94,7 @@ class Ledger:
                 """
                 SELECT prior.amount FROM bills AS prior
                 JOIN bills AS current ON current.message_id = ?
-                WHERE prior.vendor = ? COLLATE NOCASE AND prior.currency = ?
+                WHERE vendor_key(prior.vendor) = vendor_key(?) AND prior.currency = ?
                   AND prior.billing_cycle = ? COLLATE NOCASE
                   AND (prior.plan_name IS NULL OR current.plan_name IS NULL OR prior.plan_name = current.plan_name COLLATE NOCASE)
                   AND (prior.created_at, prior.id) < (current.created_at, current.id)
@@ -108,27 +110,33 @@ class Ledger:
             return self._detect(connection, bill, today or datetime.now(UTC).date())
 
     def _detect(self, connection: sqlite3.Connection, bill: BillRecord, today: date) -> list[str]:
-        history = """
-            FROM bills WHERE vendor = ? COLLATE NOCASE
-            AND currency = ? AND substr(created_at, 1, 10) <= ?
-            AND (plan_name IS NULL OR ? IS NULL OR plan_name = ? COLLATE NOCASE)
-        """
-        keys = (bill.vendor.strip(), bill.currency, today.isoformat(), bill.plan_name, bill.plan_name)
-        previous = connection.execute(
-            "SELECT amount " + history
-            + " AND billing_cycle = ? COLLATE NOCASE ORDER BY created_at DESC, id DESC LIMIT 1",
-            (*keys, bill.billing_cycle.strip()),
-        ).fetchone()
-        duplicate = connection.execute(
-            "SELECT 1 " + history + " AND amount = ? AND substr(created_at, 1, 10) >= ? LIMIT 1",
-            (*keys, bill.amount, (today - timedelta(days=7)).isoformat()),
-        ).fetchone()
+        matched_prior = connection.execute(
+            """
+            SELECT vendor, amount, billing_cycle, created_at FROM bills
+            WHERE vendor_key(vendor) = ? AND currency = ? AND substr(created_at, 1, 10) <= ?
+              AND (plan_name IS NULL OR ? IS NULL OR plan_name = ? COLLATE NOCASE)
+            ORDER BY created_at DESC, id DESC
+            """,
+            (canonical_vendor(bill.vendor), bill.currency, today.isoformat(), bill.plan_name, bill.plan_name),
+        ).fetchall()
+        previous = matched_prior[0] if matched_prior else None
+        week_ago = (today - timedelta(days=7)).isoformat()
+        duplicate = any(
+            Decimal(str(r[1])) == Decimal(str(bill.amount)) and str(r[3])[:10] >= week_ago
+            for r in matched_prior
+        )
 
         rules = read_rules(connection)
         multiplier = 1 + Decimal(str(rules.hike_alert_pct)) / 100
         flags = []
-        if previous and Decimal(str(bill.amount)) > Decimal(str(previous[0])) * multiplier:
-            flags.append("PRICE_HIKE")
+        if previous:
+            cur_monthly = monthly_amount(bill.amount, bill.billing_cycle)
+            prev_monthly = monthly_amount(previous[1], previous[2])
+            if cur_monthly is not None and prev_monthly is not None:
+                if cur_monthly > prev_monthly * multiplier:
+                    flags.append("PRICE_HIKE")
+            elif Decimal(str(bill.amount)) > Decimal(str(previous[1])) * multiplier:
+                flags.append("PRICE_HIKE")
         if duplicate:
             flags.append("DUPLICATE_CHARGE")
         if bill.is_free_trial and bill.trial_end_date:
@@ -190,28 +198,7 @@ def read_burn(db: Path) -> dict[str, dict[str, float]]:
     return Ledger(db).burn_rate() if db.exists() else {}
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Seed a prior-month bill for a local demo.")
-    parser.add_argument("--seed-history", required=True, action="store_true")
-    parser.add_argument("--db", default="billguard.db")
-    parser.add_argument("--vendor", default="Example Utility")
-    parser.add_argument("--amount", type=float, default=100)
-    parser.add_argument("--currency", default="INR")
-    args = parser.parse_args()
-
-    previous_month = datetime.now(UTC).replace(
-        day=1, hour=0, minute=0, second=0, microsecond=0
-    ) - timedelta(days=1)
-    bill = BillRecord(vendor=args.vendor, amount=args.amount, currency=args.currency)
-    email = RawEmail(
-        message_id=f"seed:{args.vendor.strip().casefold()}:{args.currency}:{previous_month:%Y-%m}",
-        sender="",
-        subject="Demo prior-month baseline",
-        body="",
-    )
-    result = Ledger(args.db).record_bill(email, bill, recorded_at=previous_month)
-    print("Prior-month baseline already exists." if result is None else "Seeded prior-month baseline.")
-
-
 if __name__ == "__main__":
+    from src.seed_history import main
+
     main()

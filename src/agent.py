@@ -6,14 +6,15 @@ from pathlib import Path
 from src.actions import vendor_contacts
 from src.audit import Trace
 from src.bill_actions import finish_bill
-from src.extraction import GeminiError, GeminiExtractor, extract_local, gemini_key
-from src.invoice_math import audit_bill_math
-from src.invoice_response import UnusableBill
+from src.extraction import GeminiError, GeminiExtractor, extract_for_intake, gemini_key
+from src.mock_gmail import mark_seen
+from src.currency_fx import normalized_monthly_burn
+from src.utility_intel import is_metered_utility
 from src.ledger import Ledger
 from src.policy import MAX_EMAILS_PER_RUN, PolicyEngine, PolicyViolation
-from src.pricing import find_cheaper_plans
+from src.pricing import find_cheaper_plans, reference_plans
 from src.schemas import RawEmail
-from src.review_intake import prepare_document, review_document
+from src.review_intake import hold_unverified_bill, prepare_document, review_document
 from src.stop import stopped
 from src.watcher import IMAPFailure, fetch_unread_bills_imap, load_local_file, looks_like_bill
 
@@ -85,6 +86,9 @@ class BillGuard:
             emails = ([load_local_file(path)] if path
                       else fetch_unread_bills_imap(is_processed=self.ledger.is_processed))
             self._check_kill()
+            if emails and emails[0].mock_mailbox:
+                self._event("INGEST", "Read queued messages from the SQLite mock mailbox",
+                            input_count=len(emails), adapter="mock_gmail")
             count = 0
             for index, email in enumerate(emails[:MAX_EMAILS_PER_RUN]):
                 self._state("DEDUPLICATE")
@@ -101,8 +105,14 @@ class BillGuard:
                     else:
                         self.hold_document(email, "Unrecognized email", "Review this unread item or mark it read.",
                                            "INPUT_REVIEW")
+                if email.mock_mailbox and self.ledger.is_processed(email.message_id):
+                    self._check_kill()
+                    mark_seen(email.message_id, email.mock_mailbox)
             self._check_kill()
-            self._event("COMPLETE", f"{count} bill(s) processed")
+            self._event("COMPLETE", f"{count} bill(s) processed", task_receipt={
+                "bills_processed": count, "tokens_used": self.extractor.tokens,
+                "cost_usd": float(self.extractor.cost), "max_auto_spend": 0, "outbound_mode": "DRAFT_ONLY",
+            })
             return count
         except (RunStopped, KeyboardInterrupt):
             self._event("KILLED", "Run stopped", policy_verdict="KILLED", event="KILLED_BY_USER")
@@ -135,18 +145,15 @@ class BillGuard:
             return self._skip_non_bill(email, "No bill keywords or PDF attachment")
         self._state("EXTRACT_BILL_JSON")
         try:
-            bill, model = self._extract(clean, count)
+            bill, model = extract_for_intake(self.extractor, clean, count,
+                                            offline=self.offline_extraction or bool(email.mock_mailbox))
         except ValueError as error:
             if not mailbox:
                 raise
             return self._skip_non_bill(email, str(error))
         self._event("EXTRACT_BILL_JSON", f"Validated bill record with {model}")
 
-        math_warnings = audit_bill_math(clean, bill)
-        if math_warnings:
-            self._event("BILL_MATH_AUDIT", math_warnings[0], policy_verdict="BLOCK",
-                        rule_triggered="BILL_MATH_MISMATCH", security_warnings=math_warnings)
-            self.hold_document(email, bill.vendor, math_warnings[0], "BILL_TOTAL_REVIEW")
+        if hold_unverified_bill(self, email, clean, bill):
             return True
 
         self._state("LEDGER_ANOMALY_CHECK")
@@ -165,8 +172,11 @@ class BillGuard:
     def _finish(self, email, bill, flags, count):
         burn = self.ledger.burn_rate()
         budget_cap = self.ledger.preferences.rules().monthly_budget_cap
-        if bill.currency == "INR" and burn.get("INR", {}).get("monthly", 0) > budget_cap:
+        norm_burn = normalized_monthly_burn(burn)
+        if norm_burn["monthly_total"] > budget_cap:
             flags.append("MONTHLY_BUDGET_EXCEEDED")
+        if "PRICE_HIKE" in flags and is_metered_utility(bill.vendor, bill.plan_name):
+            flags = ["USAGE_SPIKE" if f == "PRICE_HIKE" else f for f in flags]
         unknown = not self.local_actions_only and bill.vendor.strip().casefold() not in self.contacts
         if unknown:
             self.ledger.preferences.hold(self.run_id, email.message_id, bill.vendor, "unknown_vendor",
@@ -177,7 +187,8 @@ class BillGuard:
                     burn=burn, policy_verdict="BLOCK" if unknown else None,
                     rule_triggered="UNKNOWN_VENDOR_REVIEW" if unknown else None)
 
-        finish_bill(self, bill, flags, email.message_id, count, find_cheaper_plans)
+        search = reference_plans if email.mock_mailbox else find_cheaper_plans
+        finish_bill(self, bill, flags, email.message_id, count, search, sandbox=bool(email.mock_mailbox))
         self._check_kill()
         self.ledger.jobs.complete(email.message_id)
         return True
@@ -188,17 +199,6 @@ class BillGuard:
         self._event("SKIPPED_NON_BILL", detail)
         return False
 
-    def _extract(self, clean: str, count: int):
-        if self.offline_extraction:
-            return extract_local(clean), "local parser"
-        try:
-            return self.extractor.extract(clean, count), self.extractor.model
-        except (GeminiError, UnusableBill) as error:
-            try:
-                return extract_local(clean), "local parser fallback"
-            except ValueError:
-                raise error from None
-
     def _try_delivery(self, deliver, *args, **kwargs) -> bool:
         try:
             return deliver(*args, **kwargs)
@@ -206,7 +206,6 @@ class BillGuard:
             self._event("EXECUTE_ACTIONS", f"{deliver.__name__} failed",
                         error_type=type(error).__name__)
             return False
-
 
 
 if __name__ == "__main__":

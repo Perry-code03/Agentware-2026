@@ -1,6 +1,7 @@
 """Apply the deterministic pricing and delivery path used without Gemini."""
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from src.actions import create_ics_reminder, send_webhook_alert
@@ -11,6 +12,7 @@ from src.pricing import annual_savings, bill_category, monthly_equivalent, plan_
 from src.reports import build_report, save_report
 from src.schemas import BillRecord, CompetitorPlan
 from src.tools import BillTools
+from src.mock_portal import stage_switch_form
 
 if TYPE_CHECKING:
     from src.agent import BillGuard
@@ -20,7 +22,7 @@ _DRAFT_SUBJECT = "Request to review my subscription"
 
 
 def finish_bill(agent: "BillGuard", bill: BillRecord, flags: list[str], message_id: str,
-                count: int, price_search: Callable) -> None:
+                count: int, price_search: Callable, *, sandbox: bool = False) -> None:
     previous = agent.ledger.previous_bill_amount(bill, message_id)
     try:
         _ensure_reminder(agent, bill)
@@ -28,14 +30,14 @@ def finish_bill(agent: "BillGuard", bill: BillRecord, flags: list[str], message_
             agent.local_actions_only or bill.vendor.strip().casefold() not in agent.contacts
         ):
             _queue_local_cancellation(agent, bill, flags, message_id)
-        if agent.offline_extraction:
-            run_standard_actions(agent, bill, flags, message_id, price_search)
+        if sandbox or agent.offline_extraction:
+            run_standard_actions(agent, bill, flags, message_id, price_search, sandbox=sandbox)
         else:
             try:
                 run_gemini_actions(agent, bill, flags, message_id, count)
             except (GeminiError, PolicyViolation):
                 agent._event("PLANNER_FALLBACK", "Continuing verified bill actions in code")
-                run_standard_actions(agent, bill, flags, message_id, price_search)
+                run_standard_actions(agent, bill, flags, message_id, price_search, sandbox=sandbox)
     except PolicyViolation as error:
         agent.report_events.append({"state": "POLICY_CHECK", "policy_verdict": "BLOCK",
                                     "rule_triggered": error.decision.rule_triggered})
@@ -96,12 +98,29 @@ def _publish_comparison(agent: "BillGuard", bill: BillRecord, flags: list[str],
     summary = summarize_plans(bill, flags, plans)
     agent._event("FIND_CHEAPER_PLANS", summary, comparison_plans=offers,
                  pricing_sources=sorted({plan.source for plan in plans if plan.source}))
+    best = next((o for o in offers if o["annual_savings"] >= minimum), None)
+    if best and agent._authorize("stage_sandbox_switch"):
+        agent._check_kill()
+        staged = stage_switch_form(
+            Path(agent.ledger.path),
+            run_id=agent.run_id, message_id=message_id,
+            vendor=bill.vendor,
+            current_plan=bill.plan_name or "Current plan",
+            current_monthly=monthly_equivalent(bill) or bill.amount,
+            target_provider=best["provider"],
+            target_plan=best["plan_name"],
+            target_monthly=best["monthly_price"],
+            currency=bill.currency,
+            annual_savings=best["annual_savings"],
+        )
+        agent._event("SWITCH_FORM_STAGED", f"Pre-filled switch to {best['provider']} (paused before Submit/Pay)",
+                     policy_verdict="DRAFT_ONLY", rule_triggered="MAX_AUTO_SPEND_ZERO", staged_switch=staged)
     return summary
 
 
 def run_standard_actions(
     agent: "BillGuard", bill: BillRecord, flags: list[str], message_id: str,
-    price_search: Callable[[str, str, float, str], list[CompetitorPlan]],
+    price_search: Callable[[str, str, float, str], list[CompetitorPlan]], *, sandbox: bool = False,
 ) -> None:
     agent._state("FIND_CHEAPER_PLANS")
     decision = agent.policy.check_action("find_cheaper_plans")
@@ -121,8 +140,9 @@ def run_standard_actions(
     agent._state("EXECUTE_ACTIONS")
     agent._check_kill()
     if draft:
-        _queue_dispute(agent, bill, flags, message_id)
-    _deliver_alert(agent, message_id, summary)
+        _queue_dispute(agent, bill, flags, message_id, sandbox=sandbox)
+    if not sandbox:
+        _deliver_alert(agent, message_id, summary)
 
 
 def _queue_local_cancellation(agent: "BillGuard", bill: BillRecord, flags: list[str], message_id: str) -> None:
@@ -137,22 +157,45 @@ def _queue_local_cancellation(agent: "BillGuard", bill: BillRecord, flags: list[
                  draft_subject="Request to cancel free trial", draft_body=body, gmail_draft_status="REVIEW_ONLY")
 
 
-def _queue_dispute(agent: "BillGuard", bill: BillRecord, flags: list[str], message_id: str) -> None:
+def _queue_dispute(agent: "BillGuard", bill: BillRecord, flags: list[str], message_id: str, *, sandbox=False) -> None:
     agent._check_kill()
     if not agent._authorize("save_gmail_draft", vendor=bill.vendor, mailbox=GMAIL_DRAFTS):
         return
-    body = _draft_body(bill, flags)
+    offers = [offer for event in agent.report_events for offer in event.get("comparison_plans", [])]
+    best_live = max((offer for offer in offers if offer.get("source") in {"keenable", "ddgs", "keenable_public"}),
+                    key=lambda offer: offer["annual_savings"], default=None)
+    body = _draft_body(bill, flags, previous=agent.ledger.previous_bill_amount(bill, message_id), best_offer=best_live)
     agent.ledger.preferences.hold(
-        agent.run_id, message_id, bill.vendor, "gmail_draft", "Draft for review",
+        agent.run_id, message_id, bill.vendor, "mock_gmail_draft" if sandbox else "gmail_draft", "Draft for review",
         recipient=agent.contacts[bill.vendor.strip().casefold()], draft_body=body,
     )
     agent._event("EXECUTE_ACTIONS", "Gmail draft held for human approval",
                  draft_subject=_DRAFT_SUBJECT, draft_body=body, gmail_draft_status="PENDING")
 
 
-def _draft_body(bill: BillRecord, flags: list[str]) -> str:
+def _draft_body(
+    bill: BillRecord, flags: list[str], *, previous: float | None = None, best_offer: dict | None = None,
+) -> str:
     if "FREE_TRIAL_EXPIRING" in flags:
-        return "Hello,\n\nPlease cancel my free trial before it converts to a paid subscription and confirm by email.\n\nThank you.\n"
-    reason = "Please review the charges and explain any changes." if flags else ""
-    return (f"Hello,\n\nMy {bill.billing_cycle} bill is {bill.currency} {bill.amount:,.2f}. "
-            f"{reason} Could you share any lower-cost plans I qualify for?\n\nThank you.\n")
+        due = f" before {bill.trial_end_date.isoformat()}" if bill.trial_end_date else ""
+        return (
+            f"Hello {bill.vendor} Support,\n\n"
+            f"Please cancel my free trial{due} so it does not auto-renew at "
+            f"{bill.currency} {bill.amount:,.2f}, and reply with written confirmation.\n\nThank you.\n"
+        )
+    parts = [f"Hello {bill.vendor} Support,\n\nMy {bill.billing_cycle} bill is {bill.currency} {bill.amount:,.2f}."]
+    if previous and previous > 0 and "PRICE_HIKE" in flags:
+        pct = ((bill.amount - previous) / previous) * 100
+        parts.append(f"This is a +{pct:.1f}% increase from my prior bill of {bill.currency} {previous:,.2f}.")
+    elif "DUPLICATE_CHARGE" in flags:
+        parts.append("This appears to be a duplicate charge within the last 7 days. Please investigate and refund.")
+    elif "USAGE_SPIKE" in flags:
+        parts.append("My billed usage jumped unusually this cycle—could you verify the meter reading and unit tariff?")
+    if best_offer and best_offer.get("source") not in (None, "sandbox_fallback"):
+        parts.append(
+            f"I found a comparable plan from {best_offer['provider']} at "
+            f"{bill.currency} {best_offer['monthly_price']:,.2f}/month ({best_offer['url']}), "
+            f"saving ~{bill.currency} {best_offer['annual_savings']:,.2f}/year."
+        )
+    parts.append("Could you match a lower retention rate or explain these charges?\n\nThank you.\n")
+    return " ".join(parts)

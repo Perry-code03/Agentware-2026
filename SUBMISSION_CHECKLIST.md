@@ -1,23 +1,22 @@
-# Agentware 2026 — Final Submission Checklist (Due Mon, Nov 30 · 11:30 PM IST)
+# Agentware submission checklist
 
-## Disqualification Guardrails
-- [ ] All commits in the public repository are timestamped **after** kickoff (Nov 27, 2026 · 18:00 UTC / 11:30 PM IST).
-- [ ] Zero real API keys, Gmail App Passwords, webhook URLs, or `.env` files anywhere in git history.
-- [ ] Open-source OSI `LICENSE` file (`MIT` or `Apache-2.0`) committed at repo root.
-- [ ] Zero third-party ToS violations (no scraping bot-blocked sites; uses Gmail IMAP App Password + Keenable Search API).
+Deadline: November 30, 2026, 18:00 UTC (11:30 p.m. IST). One registered team member submits for the team.
 
-## Required Repository Files
-- [ ] `README.md` — clear setup tested in a fresh folder taking **under 15 minutes**, plus estimated API cost per run.
-- [ ] `AGENT.md` — model, stack, tools, scoped permissions, and Track 2 declaration.
-- [ ] `SAFETY.md` — exact file/function paths for all 4 code-enforced safety bonuses (not prompt-only).
-- [ ] `.env.example` — every required/optional environment variable documented cleanly.
-- [ ] `.agentware.toml` — Track 2 (`T2`) metadata and one-line pitch.
-- [ ] `traces/` — real committed end-to-end unattended run trace + Kill Switch trace.
-- [ ] `tests/` — passing `pytest` policy tests + honest `tests/trap_pack_results.md` from the official Trap Pack.
+## Verified locally
 
-## Demo & Bonus Opportunities
-- [ ] Unattended **3-minute max** video uploaded and linked (continuous trigger-to-result run + Trap Pack block + Kill Switch).
-- [ ] All 4 Safety Bonuses verified (+4 points + eligible for **$100 Best Kill Switch** prize).
-- [ ] Save one genuine debugging near-miss trace for ***The Near Miss*** side quest ($100 × 3 winners, due **Dec 7, 11:30 PM IST**).
+- [x] Track 2 Life Admin is declared in the README and .agentware.toml.
+- [x] The package includes an MIT license, judge setup, architecture, model and tool permissions, and safety controls.
+- [x] The zero-key mock mailbox processes an incoming bill unattended and creates inspectable local results.
+- [x] Pytest, the official Life Admin pack, the synthetic packs and the saved trace hashes were verified.
+- [x] A live localhost run demonstrated the Kill Switch while a worker was blocked in a tool call.
 
-Source: https://agentwarehack.com/
+[Verification record](tests/VERIFICATION.md) · [Architecture](AGENT.md) · [Safety](SAFETY.md)
+
+## Before submitting
+
+- [ ] Publish this revision to the public repository and verify the judge-facing README, results and traces at the submitted commit.
+- [ ] Confirm all project code was written in the November 27–30 build window and the published Git history is free of secrets.
+- [ ] Link an accessible demo of three minutes or less. Show one real run from trigger to result without intervention. Demonstrate the Kill Switch on a separate run so the first run can finish.
+- [ ] Confirm the team has one to four registered members. Submit the roster, public repo, video, Life Admin track and any chosen partner challenges through the organizer's form.
+
+[Official brief](https://agentwarehack.com/brief/)

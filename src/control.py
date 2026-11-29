@@ -1,19 +1,31 @@
-"""Local control-center endpoints for preferences and approval decisions."""
+"""Local control-center endpoints for preferences, approvals, Mock Gmail, Radar, and Trace Verify."""
 
 import asyncio
 import sqlite3
-from contextlib import closing
 from collections.abc import Callable
+from contextlib import closing
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
 
+from src import audit, mock_gmail
 from src.approval_worker import ApprovalInterrupted, resolve_approval
-from src.ledger import Ledger
+from src.currency_fx import normalized_monthly_burn
+from src.ledger import Ledger, read_burn
+from src.maintenance import maintenance_routes
+from src.mock_portal import list_staged_switches
 from src.policy import PolicyViolation
 from src.preferences import BudgetRules
+from src.renewal_radar import scan_upcoming_renewals
+from src.schemas import BillRecord, RawEmail
 from src.supervisor import RunSupervisor
+
+
+class MockModeRequest(BaseModel):
+    mode: Literal["mock", "real"]
 
 
 def control_routes(
@@ -24,6 +36,20 @@ def control_routes(
     @router.get("/controls")
     async def controls() -> dict:
         return await asyncio.to_thread(_snapshot, runner)
+
+    @router.get("/radar")
+    async def radar() -> dict:
+        return await asyncio.to_thread(scan_upcoming_renewals, runner.db)
+
+    @router.get("/traces/{run_id}/verify")
+    async def verify_trace(run_id: str) -> dict:
+        if "/" in run_id or "\\" in run_id or ".." in run_id:
+            raise HTTPException(400, "Invalid run_id")
+        trace_path = runner.traces / f"run_{run_id}.jsonl"
+        if not trace_path.is_file():
+            raise HTTPException(404, "Trace file not found")
+        ok, count, message = await asyncio.to_thread(audit.verify, trace_path)
+        return {"run_id": run_id, "verified": ok, "events": count, "message": message}
 
     @router.post("/rules")
     async def save_rules(request: Request, rules: BudgetRules) -> BudgetRules:
@@ -60,7 +86,48 @@ def control_routes(
         runner.automation_paused = False
         return {"paused": False}
 
+    # --- Mock Gmail Sandbox Endpoints ---
+    @router.get("/mock-gmail")
+    async def get_mock_gmail() -> dict:
+        return await asyncio.to_thread(mock_gmail.snapshot)
+
+    @router.post("/mock-gmail/mode")
+    async def set_mock_gmail_mode(request: Request, body: MockModeRequest) -> dict:
+        check_origin(request)
+        mode = await asyncio.to_thread(mock_gmail.set_mode, body.mode)
+        return {"mode": mode, **await asyncio.to_thread(mock_gmail.snapshot)}
+
+    @router.post("/mock-gmail/send/{kind}")
+    async def send_mock_bill(
+        request: Request, kind: Literal["hike", "trial", "normal", "duplicate", "trap"],
+    ) -> dict:
+        check_origin(request)
+        if kind == "hike":
+            await asyncio.to_thread(_seed_airnet_baseline, runner.db)
+        queued = await asyncio.to_thread(mock_gmail.enqueue_mock_bill, kind)
+        return {"queued": queued, "mock_gmail": await asyncio.to_thread(mock_gmail.snapshot)}
+
+    router.include_router(maintenance_routes(runner, check_origin))
     return router
+
+
+def _seed_airnet_baseline(db: Path) -> None:
+    """Seed a prior-month INR 799 baseline so Send Hike Bill triggers PRICE_HIKE."""
+    previous_month = datetime.now(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0) - timedelta(days=1)
+    bill = BillRecord(
+        vendor="AirNet Fiber Broadband",
+        plan_name="Home Fiber 100 Mbps",
+        amount=799.0,
+        currency="INR",
+        billing_cycle="monthly",
+    )
+    email = RawEmail(
+        message_id=f"seed:airnet-fiber-broadband:INR:{previous_month:%Y-%m}",
+        sender="billing@airnet.example.invalid",
+        subject="Demo prior-month baseline",
+        body="",
+    )
+    Ledger(db).record_bill(email, bill, recorded_at=previous_month)
 
 
 def _snapshot(runner: RunSupervisor) -> dict:
@@ -72,10 +139,18 @@ def _snapshot(runner: RunSupervisor) -> dict:
     pending = [{**item, "source": "live"} for item in pending]
     if runner.upload_db.exists():
         pending.extend({**item, "source": "upload"} for item in Ledger(runner.upload_db).preferences.pending())
+    burn = read_burn(runner.db)
     return {
-        "rules": rules.model_dump(), "pending": pending, "savings": savings,
+        "rules": rules.model_dump(),
+        "pending": pending,
+        "savings": savings,
         "recent_bills": _recent_bills(runner.db, runner.upload_db),
         "paused": runner.paused,
+        "mock_gmail": mock_gmail.snapshot(),
+        "radar": scan_upcoming_renewals(runner.db),
+        "staged_switches": sorted(list_staged_switches(runner.db) + list_staged_switches(runner.upload_db),
+                                  key=lambda row: (row["created_at"], row["id"]), reverse=True)[:10],
+        "normalized_burn": normalized_monthly_burn(burn),
     }
 
 

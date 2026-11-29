@@ -60,7 +60,7 @@ def test_mailbox_continues_and_deduplicates_unusable_messages(tmp_path, monkeypa
 
     monkeypatch.setattr(agent.GeminiExtractor, "extract", extract)
     monkeypatch.setattr(agent, "fetch_unread_bills_imap", lambda **kwargs: messages)
-    monkeypatch.setattr(agent, "finish_bill", lambda *args: None)
+    monkeypatch.setattr(agent, "finish_bill", lambda *args, **kwargs: None)
     ledger = Ledger(tmp_path / "history.db")
     watchdog = agent.BillGuard(ledger, local_actions_only=True, trace_dir=tmp_path)
     assert watchdog.run() == 1

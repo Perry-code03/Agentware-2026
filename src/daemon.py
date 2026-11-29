@@ -73,7 +73,8 @@ class BillDaemon:
                 if not last_event(run.trace.path).get("retryable") or self.retries[key] >= 3:
                     self.attempted[path] = signature
             return
-        if imap_configured():
+        from src import mock_gmail
+        if (mock_gmail.is_mock_mode() and mock_gmail.has_unseen()) or (not mock_gmail.is_mock_mode() and imap_configured()):
             run = self.runner.start(background_poll=True)
             status = await asyncio.shield(run.task)
             if status not in (0, 130) and self.runner.visible is not run:

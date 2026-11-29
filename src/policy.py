@@ -24,7 +24,7 @@ _ALLOWED_ACTIONS = frozenset({
     "find_cheaper_plans", "create_ics_reminder", "send_webhook_alert",
     "telegram_poll", "telegram_download", "telegram_reply",
     "check_bill_history", "queue_human_approval", "save_budget_rules",
-    "resolve_human_approval", "export_approval_draft", "archive_processed_bill",
+    "stage_sandbox_switch", "resolve_human_approval", "export_approval_draft", "archive_processed_bill",
 })
 
 

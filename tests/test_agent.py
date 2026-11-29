@@ -55,8 +55,8 @@ def test_local_state_machine_and_repeat_run(tmp_path, monkeypatch):
     assert watcher.run(invoice) == 1
     events = [json.loads(line) for line in watcher.trace.read_text(encoding="utf-8").splitlines()]
     assert list(dict.fromkeys(event["state"] for event in events)) == [
-        "INGEST", "DEDUPLICATE", "FIREWALL_SCAN", "EXTRACT_BILL_JSON", "LEDGER_ANOMALY_CHECK",
-        "POLICY_CHECK", "EXECUTE_ACTIONS", "FIND_CHEAPER_PLANS", "COMPLETE",
+        "INGEST", "DEDUPLICATE", "FIREWALL_SCAN", "EXTRACT_BILL_JSON", "PROVENANCE_CHECK", "LEDGER_ANOMALY_CHECK",
+        "POLICY_CHECK", "EXECUTE_ACTIONS", "FIND_CHEAPER_PLANS", "SWITCH_FORM_STAGED", "COMPLETE",
     ]
     assert any("10,800.00" in event["detail"] for event in events)
     assert any(event.get("security_warnings") for event in events)

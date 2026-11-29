@@ -65,7 +65,7 @@ class ApprovalInterrupted(RuntimeError):
 
 
 def main() -> None:
-    from dotenv import load_dotenv
+    from src.config import load_dotenv
 
     load_dotenv()
     filename, payload = sys.argv[1:]

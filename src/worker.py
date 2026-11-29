@@ -10,7 +10,7 @@ from src.audit import Trace
 
 
 def worker_main(payload: str) -> None:
-    from dotenv import load_dotenv
+    from src.config import load_dotenv
 
     from src.agent import BillGuard
     from src.ledger import Ledger

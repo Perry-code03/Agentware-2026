@@ -11,7 +11,7 @@ from time import monotonic, sleep
 from urllib.parse import urlsplit
 
 import httpx
-from dotenv import load_dotenv
+from src.config import load_dotenv
 from pydantic import ValidationError
 
 from src.money import AMOUNT, parse_amount
@@ -131,6 +131,19 @@ def _live_plans(rows: list[dict], currency: str, source: str) -> list[Competitor
     return plans
 
 
+def _extract_tier(text: str) -> tuple[int, str] | None:
+    match = re.search(r"\b(\d{1,4})\s*(mbps|gbps|gb|tb)\b", text or "", re.I)
+    if not match:
+        return None
+    val = int(match.group(1))
+    unit = match.group(2).lower()
+    if unit == "gbps":
+        return val * 1000, "mbps"
+    if unit == "tb":
+        return val * 1024, "gb"
+    return val, unit
+
+
 def _cheaper(plans: list[CompetitorPlan], vendor: str, price: float) -> list[CompetitorPlan]:
     results = {}
     normalized_vendor = re.sub(r"[^a-z0-9]", "", vendor.casefold())
@@ -184,6 +197,12 @@ def _search_plans(vendor: str, category: str, current_price: float, currency: st
     if options := _cheaper(live, vendor, current_price):
         return options
     _LOG.warning("No monthly price found in live results; source=sandbox_fallback")
+    return reference_plans(vendor, category, current_price, currency)
+
+
+def reference_plans(vendor: str, category: str, current_price: float, currency: str) -> list[CompetitorPlan]:
+    """Read the bundled monthly price references without contacting a search provider."""
+    PolicyEngine().check_action("find_cheaper_plans")
     rows = json.loads(_FALLBACK.read_text(encoding="utf-8"))["categories"].get(category, [])
     fallback = [
         CompetitorPlan.model_validate({**row, "source": "sandbox_fallback"})

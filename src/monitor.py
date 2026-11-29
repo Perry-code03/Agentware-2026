@@ -8,13 +8,14 @@ from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from dotenv import load_dotenv
+from src.config import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from src.audit import read_events
 from src.control import control_routes
+from src.mock_portal import mock_portal_routes
 from src.daemon import BillDaemon
 from src.ledger import read_burn
 from src.reports import recent_reports
@@ -78,6 +79,7 @@ def create_app(
     app = FastAPI(title="BillGuard", lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_LOCAL_HOSTS)
     app.include_router(control_routes(runner, _check_origin, drafts))
+    app.include_router(mock_portal_routes(runner.db, runner.upload_db))
 
     def start_run(**kwargs) -> dict:
         if app.state.closing.is_set():

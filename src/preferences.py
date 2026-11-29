@@ -14,7 +14,7 @@ from pydantic import Field
 
 from src.actions import save_gmail_draft
 from src.audit import Trace, last_event
-from src.draft_export import export_draft
+from src.draft_export import export_draft, is_mock_draft
 from src.firewall import scrub_outbound_text
 from src.policy import PolicyEngine, PolicyViolation
 from src.schemas import StrictRecord
@@ -195,7 +195,7 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 def _append_approved_draft(item, trace, latest) -> bool:
-    if not all(os.getenv(name) for name in ("IMAP_HOST", "IMAP_USER", "IMAP_APP_PASSWORD")):
+    if is_mock_draft(item) or not all(os.getenv(name) for name in ("IMAP_HOST", "IMAP_USER", "IMAP_APP_PASSWORD")):
         return False
     trace.append("GMAIL_DRAFT_ATTEMPT", "Gmail draft requested from the provider",
                  tokens_used=latest.get("tokens_used", 0), cost_usd=latest.get("cost_usd", 0))

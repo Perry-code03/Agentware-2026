@@ -3,6 +3,8 @@
 import re
 from decimal import Decimal
 
+from src.guardrails_nod import verify_bill_provenance
+from src.invoice_math import audit_bill_math
 from src.firewall import sanitize_bill_text
 from src.money import AMOUNT, parse_amount
 from src.statement import audit_csv_statement
@@ -77,3 +79,25 @@ def prepare_document(agent, email, count):
     agent._event("FIREWALL_SCAN", f"{len(warnings)} warning(s)", security_warnings=warnings,
                 policy_verdict="REDACTED" if warnings else None)
     return clean, warnings
+
+
+def hold_unverified_bill(agent, email, clean, bill) -> bool:
+    math_warnings = audit_bill_math(clean, bill)
+    if math_warnings:
+        agent._event("BILL_MATH_AUDIT", math_warnings[0], policy_verdict="BLOCK",
+                    rule_triggered="BILL_MATH_MISMATCH", security_warnings=math_warnings)
+        agent.hold_document(email, bill.vendor, math_warnings[0], "BILL_TOTAL_REVIEW")
+        return True
+
+    provenance = verify_bill_provenance(clean, bill)
+    agent._event(
+        "PROVENANCE_CHECK",
+        provenance.quote or provenance.reason,
+        policy_verdict="ALLOW" if provenance.verified else "BLOCK",
+        rule_triggered=None if provenance.verified else "PROVENANCE_UNVERIFIED",
+    )
+    if not provenance.verified:
+        agent.hold_document(email, bill.vendor, provenance.reason, "PROVENANCE_UNVERIFIED")
+        return True
+
+    return False
