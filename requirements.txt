@@ -4,6 +4,7 @@ uvicorn
 pydantic>=2.12
 pypdf
 httpx
+httpx2
 pytest
 python-dotenv
 python-multipart
