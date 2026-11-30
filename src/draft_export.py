@@ -26,7 +26,9 @@ def export_draft(item, directory: Path, namespace: str) -> Path:
     message["Subject"] = "Request to review my subscription"
     message.set_content(safe_body)
     directory.mkdir(parents=True, exist_ok=True)
-    target = directory / f"billguard-approval-{namespace}-{item['id']}.eml"
+    name = f"approval-{namespace}-{item['id']}.eml"
+    legacy = directory / f"billguard-{name}"
+    target = legacy if legacy.is_file() else directory / f"billgate-{name}"
     with NamedTemporaryFile(dir=directory, delete=False) as temporary:
         temporary.write(message.as_bytes())
     path = Path(temporary.name)

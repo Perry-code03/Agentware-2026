@@ -1,13 +1,23 @@
 .env
 .env.*
 !.env.example
+# Credential files left by interrupted setup or OAuth writes.
+.billgate-token-*
+.billguard-env-*
+/.tmp_*
 .DS_Store
 .venv/
 venv/
 __pycache__/
 *.pyc
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
 *.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
 kill.flag
 kill.flag.paused
 .pytest_cache/
@@ -15,10 +25,18 @@ kill.flag.paused
 incoming_bills/*
 !incoming_bills/.gitkeep
 drafts/
-/reminders/
-/traces/
+reminders/
+backups/
+downloads/
+.playwright-mcp/
+/traces/*
+!/traces/README.md
 
 *.jsonl.lock
 
 mock_mail/
 tmp_test_bills/
+
+credentials.json
+token.json
+client_secret_*.json

@@ -4,25 +4,25 @@ import imaplib
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
 
-from src.actions import create_ics_reminder
+from src.audit import import_error_detail
 from src.firewall import sanitize_bill_text
 from src.ledger import Ledger
+from src.plan_comparison import PlanSearch, annual_savings, build_plan_search
 from src.policy import GMAIL_DRAFTS, PolicyEngine, PolicyViolation
-from src.pricing import annual_savings, bill_category, find_cheaper_plans, monthly_equivalent
+from src.pricing import compare_plans, find_cheaper_plans
 from src.schemas import BillRecord, CompetitorPlan
 
 _SPECS = {
     "check_bill_history": ("Read previous amount and verified anomaly flags.",
                            {"vendor": "STRING", "amount": "NUMBER", "currency": "STRING"}),
-    "search_cheaper_plans": ("Compare monthly plans on an anomalous bill.",
+    "search_cheaper_plans": ("Search for cheaper alternatives using the verified plan and market details.",
                             {"vendor": "STRING", "category": "STRING",
                              "current_price": "NUMBER", "currency": "STRING"}),
     "draft_dispute_email": ("Hold a Gmail draft for review for a verified anomaly and trusted recipient.",
                            {"vendor": "STRING", "to_email": "STRING", "old_price": "NUMBER",
                             "new_price": "NUMBER", "competitor_url": "STRING"}),
-    "create_calendar_reminder": ("Create a calendar reminder for the verified deadline.",
+    "create_calendar_reminder": ("Request a reminder for the verified deadline, subject to the pricing result.",
                                  {"vendor": "STRING", "due_date": "STRING", "amount": "NUMBER"}),
     "queue_human_approval": ("Record a proposal for human review without executing it. "
                              "Allowed action_type: review_bill, draft_dispute, calendar_reminder.",
@@ -54,11 +54,12 @@ class BillTools:
     flags: list[str]
     policy: PolicyEngine
     contacts: dict[str, str]
-    reminder_dir: Path
     check_kill: Callable
     event: Callable
     local_actions_only: bool = False
     run_id: str = "tool-review"
+    price_search: Callable | None = None
+    plan_search: PlanSearch | None = None
     plans: list[CompetitorPlan] = field(default_factory=list, init=False)
     comparison_plans: list[CompetitorPlan] = field(default_factory=list, init=False)
     completed: dict = field(default_factory=dict, init=False)
@@ -71,6 +72,10 @@ class BillTools:
     @property
     def recipient(self) -> str:
         return "" if self.local_actions_only else self.contacts.get(self.bill.vendor.strip().casefold(), "")
+
+    @property
+    def pricing_request(self) -> PlanSearch:
+        return self.plan_search or build_plan_search(self.bill, user_city=self.ledger.preferences.rules().user_city)
 
     def call(self, name: str, args: dict) -> dict:
         self.check_kill()
@@ -104,6 +109,11 @@ class BillTools:
             self.event("TOOL_OBSERVE", f"{tool}: {rule}", tool=tool,
                        policy_verdict="BLOCK", rule_triggered=rule)
             return {"status": "blocked", "rule": rule}
+        except ImportError as error:
+            detail = import_error_detail(error)
+            self.event("TOOL_ERROR", f"{tool}: {detail}", tool=tool, error_type=type(error).__name__,
+                       error_message=detail.partition(": ")[2])
+            raise
         except (imaplib.IMAP4.error, OSError, RuntimeError, ValueError) as error:
             self.event("TOOL_OBSERVE", f"{tool} failed ({type(error).__name__})", tool=tool)
             return {"status": "failed"}
@@ -132,15 +142,18 @@ class BillTools:
         return {"status": "checked", "previous_amount": previous, "flags": self.flags}
 
     def _search_cheaper_plans(self, vendor, category, current_price, currency) -> dict:
-        monthly = monthly_equivalent(self.bill)
-        if category != bill_category(self.bill) or monthly is None:
+        request = self.pricing_request
+        monthly = request.current_monthly
+        if category.casefold() != request.category.casefold():
             raise PolicyViolation("BILL_CATEGORY_MISMATCH")
-        self.comparison_plans = find_cheaper_plans(self.bill.vendor, category, monthly, self.bill.currency)
+        search = self.price_search or find_cheaper_plans
+        self.comparison_plans = compare_plans(search, request, self.check_kill)
         minimum = self.ledger.preferences.rules().min_annual_savings
-        self.plans = [plan for plan in self.comparison_plans if annual_savings(monthly, plan) >= minimum]
+        self.plans = [plan for plan in self.comparison_plans if annual_savings(monthly or 0, plan) >= minimum]
         return {"status": "searched", "plans": [
             {"provider": plan.provider, "monthly_price": plan.monthly_price,
-             "url": str(plan.url), "source": plan.source, "annual_savings": annual_savings(monthly, plan)}
+             "url": str(plan.url) if plan.source not in {None, "sandbox_fallback"} else "",
+             "source": plan.source, "annual_savings": annual_savings(monthly or 0, plan)}
             for plan in self.plans
         ]}
 
@@ -173,11 +186,7 @@ class BillTools:
     def _create_calendar_reminder(self, vendor, due_date, amount) -> dict:
         if not self.deadline or due_date != self.deadline:
             raise PolicyViolation("BILL_DEADLINE_MISMATCH")
-        path = create_ics_reminder(self.bill, directory=self.reminder_dir)
-        if path is None or not path.is_file():
-            return {"status": "failed"}
-        self.event("EXECUTE_ACTIONS", f"Reminder written to {path}", reminder_path=str(path.resolve()))
-        return {"status": "reminder_created", "due_date": self.deadline}
+        return {"status": "deferred_until_pricing", "due_date": self.deadline}
 
     def _queue_human_approval(self, vendor, action_type, summary, draft_body) -> dict:
         if action_type not in _REVIEW_TYPES:

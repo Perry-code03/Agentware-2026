@@ -54,6 +54,15 @@
         "url": "https://www.simyo.es/tarifas/contrato.html"
       }
     ],
+    "music streaming": [
+      {
+        "provider": "Apple Music",
+        "plan_name": "Family (India, up to 6 people, lossless audio)",
+        "monthly_price": 229,
+        "currency": "INR",
+        "url": "https://www.apple.com/in/apple-music/"
+      }
+    ],
     "streaming": [
       {
         "provider": "JioHotstar",

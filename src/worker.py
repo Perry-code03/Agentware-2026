@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from src.audit import Trace
+from src.extraction import gemini_key
 
 
 def worker_main(payload: str) -> None:
@@ -43,8 +44,15 @@ def worker_main(payload: str) -> None:
                 trace.append("FAILED", str(error) if isinstance(error, TelegramError) else "Could not save Telegram file")
                 raise
         if path is None and mail_mode() == "mock":
-            args.update(offline_extraction=True, offline_pricing=True, notify_webhook=False)
+            setting = os.getenv("MOCK_MAIL_USE_GEMINI", "").strip().lower()
+            disabled = setting in {"0", "false", "no", "off"}
+            use_gemini = not disabled and bool(gemini_key())
+            args["notify_telegram"] = args["notify_webhook"]
+            args.update(offline_pricing=True, notify_webhook=False)
+            if not use_gemini:
+                args["offline_extraction"] = True
+            args["require_gemini"] = use_gemini
         BillGuard(Ledger(db, vendor_db=vendor_db), **args).run(path)
     except Exception as error:
-        print(f"BillGuard stopped: {type(error).__name__}", file=sys.stderr, flush=True)
+        print(f"BillGate stopped: {type(error).__name__}", file=sys.stderr, flush=True)
         raise SystemExit(1) from None

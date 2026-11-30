@@ -1,302 +1,1508 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#10201d">
+<meta name="theme-color" content="#dfe6f0">
 <link rel="icon" href="data:,">
-<title>BillGuard · Watchtower</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=Martian+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<title>BillGate · Overview</title>
 <style>
-:root{color-scheme:dark;--ink:#10201d;--green-deep:#2e4742;--green:#3d5f58;--cream:#f7f7f2;--cream-300:#e4e5da;--coral:#e97b77;--coral-light:#f6c4c1;--red:#e53927;--red-deep:#b8301f;--red-shadow:#671912;--blue:#8bb2de;--gold:#f5b726;--muted:#b9c7bf;--line:#415a53;--panel:#1b302c;--panel-soft:#223a35;--ok:#a8d9b9;--radius:18px;--display:'Barlow Semi Condensed',Impact,sans-serif;--body:Inter,system-ui,sans-serif;--mono:'Martian Mono',ui-monospace,monospace}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--ink);color:var(--cream);font:14px/1.55 var(--body);min-width:320px}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.55}button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px}a{color:var(--blue)}.mono,.eyebrow,.micro,.timestamp,.tag{font-family:var(--mono)}.mono,.eyebrow,.micro{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.shell{min-height:100vh}.sidebar{position:fixed;inset:0 auto 0 0;width:238px;padding:26px 18px 22px;background:#0c1916;border-right:1px solid #29413b;display:flex;flex-direction:column;z-index:20}.brand{display:flex;align-items:center;gap:12px;padding:0 12px 34px}.brand-mark{width:38px;height:38px;display:grid;place-items:center;color:var(--ink);background:var(--coral);border-radius:12px;font:800 20px var(--display)}.brand-name{font:700 24px/.9 var(--display);letter-spacing:.01em}.brand-sub{display:block;margin-top:5px;font:9px var(--mono);letter-spacing:.11em;color:#9aada5;text-transform:uppercase}.nav-label{padding:0 13px 10px;color:#82958d}.nav{display:grid;gap:6px}.nav a{min-height:43px;display:flex;align-items:center;gap:12px;padding:0 13px;border-radius:11px;color:#bdcbc4;text-decoration:none;font-weight:600;font-size:13px}.nav a:hover{background:#1a302b;color:var(--cream)}.nav a[aria-current="page"]{background:var(--cream);color:#10201d}.nav-icon{width:18px;height:18px;display:grid;place-items:center}.nav-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.nav-count{margin-left:auto;min-width:22px;padding:1px 6px;border-radius:20px;background:#38564e;color:#eef1e7;text-align:center;font:10px var(--mono)}.side-spacer{flex:1}.system-card{border:1px solid #304941;border-radius:13px;padding:13px;margin:14px 3px 16px;background:#142621}.system-line{display:flex;align-items:center;justify-content:space-between;gap:8px;font:10px var(--mono);color:#dce4dc}.live-dot{width:7px;height:7px;background:var(--ok);border-radius:50%;box-shadow:0 0 0 4px #a8d9b91a;display:inline-block}.live-dot.off{background:#8b9992;box-shadow:0 0 0 4px #8b99921a}.side-note{font-size:11px;color:#91a49b;margin-top:8px}.sidebar-foot{color:#73867d;padding:0 12px;font:9px var(--mono);letter-spacing:.08em;text-transform:uppercase}
-.workspace{margin-left:238px;min-height:100vh}.topbar{height:76px;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 clamp(20px,3vw,48px);border-bottom:1px solid #29413b;background:#10201df2;position:sticky;top:0;z-index:15;backdrop-filter:blur(12px)}.crumb{display:flex;align-items:center;gap:10px;color:#8fa39a;font:10px var(--mono);letter-spacing:.08em;text-transform:uppercase}.crumb b{color:var(--cream);font-weight:500}.top-actions{display:flex;align-items:center;gap:12px}.run-state{display:flex;align-items:center;gap:8px;padding:7px 11px;border:1px solid #38544b;border-radius:30px;color:#cfdbd2;font:10px var(--mono);white-space:nowrap}.kill{border:1px solid #ff8a7d;background:var(--red);color:white;border-radius:9px;padding:10px 14px;font:700 11px var(--mono);letter-spacing:.07em;box-shadow:0 3px 0 var(--red-shadow);white-space:nowrap}.kill:hover:not(:disabled){background:#f04c3b;transform:translateY(-1px)}.kill:active{transform:translateY(2px);box-shadow:none}.resume-top{border:1px solid var(--line);background:transparent;color:var(--cream);border-radius:9px;padding:9px 12px;font-size:11px;font-weight:700}.resume-top[hidden]{display:none!important}
-main{max-width:1640px;margin:0 auto;padding:30px clamp(20px,3vw,48px) 60px}.screen{display:none;animation:arrive .24s ease both}.screen.active{display:block}@keyframes arrive{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:none}}.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:0 0 23px}.page-head h1{margin:4px 0 0;font:600 clamp(32px,4vw,48px)/1 var(--display);letter-spacing:-.025em}.page-head h1 em{font-weight:500;color:var(--coral);font-style:italic}.page-head p{margin:8px 0 0;max-width:570px;color:#aebdb5;font-size:13px}.eyebrow{color:var(--coral-light)}.panel{min-width:0;background:var(--panel);border:1px solid #354e47;border-radius:var(--radius);overflow:hidden}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 19px;border-bottom:1px solid #354e47}.panel-head h2,.panel-head h3{margin:0;font:600 20px/1.1 var(--display);letter-spacing:.01em}.panel-head .micro{white-space:nowrap}.panel-body{padding:18px 19px}.grid{display:grid;gap:16px}.overview-grid{grid-template-columns:minmax(0,1.65fr) minmax(290px,.85fr)}.span-all{grid-column:1/-1}
-.hero{position:relative;min-height:234px;padding:28px 30px;background:linear-gradient(115deg,#263f39 0%,#1a302b 62%,#263d37 100%);border:1px solid #48635a;border-radius:20px;overflow:hidden}.hero:after{content:"";position:absolute;width:280px;height:280px;border:1px solid #f6c4c11c;border-radius:50%;right:-38px;top:-130px;box-shadow:0 0 0 26px #f6c4c10b,0 0 0 54px #f6c4c108}.hero-content{position:relative;z-index:1;max-width:660px}.hero h2{font:600 clamp(32px,4.3vw,54px)/.98 var(--display);margin:12px 0 10px;letter-spacing:-.02em}.hero h2 em{color:var(--coral-light);font-style:italic;font-weight:500}.hero p{color:#c2d0c8;max-width:460px;font-size:13px;margin:0 0 21px}.run-actions{display:flex;gap:10px;flex-wrap:wrap}.primary-btn,.secondary-btn,.outline-btn{min-height:42px;padding:10px 15px;border-radius:9px;font-size:12px;font-weight:700}.primary-btn{border:1px solid var(--coral-light);background:var(--coral);color:#241c19}.primary-btn:hover:not(:disabled){background:#f08d87}.secondary-btn{border:1px solid #718a80;background:#1e3832;color:var(--cream)}.secondary-btn:hover:not(:disabled),.outline-btn:hover:not(:disabled){background:#2a4840}.outline-btn{border:1px solid #546e63;background:transparent;color:var(--cream)}.upload-zone{position:relative;display:flex;align-items:center;gap:10px}.upload-zone.dragging{outline:2px dashed var(--coral-light);outline-offset:4px}.upload-help{color:#a8bab0;font-size:10px;margin-top:9px}.status-line{margin-top:15px;color:#d9e0d7;font-size:12px;min-height:20px}.status-line.error{color:#ffaaa1}.status-line[role=status]{aria-live:polite}
-.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.metric{min-height:121px;padding:15px 16px;background:#1a2e2a;border:1px solid #344d45;border-radius:15px;position:relative;overflow:hidden}.metric:before{content:"";position:absolute;top:0;left:0;width:3px;height:100%;background:var(--green)}.metric.accent:before{background:var(--coral)}.metric.gold:before{background:var(--gold)}.metric.blue:before{background:var(--blue)}.metric-label{display:block;color:#a6b8ae;font-size:10px;font-weight:600;letter-spacing:.02em}.metric-value{display:block;margin-top:10px;font:600 clamp(24px,2.6vw,34px)/.95 var(--display);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.metric-sub{display:block;margin-top:8px;color:#84978e;font:9px var(--mono);letter-spacing:.03em;line-height:1.5}.metric-value.multi{font-size:18px;line-height:1.4;white-space:pre-line}.currency-list{display:grid;gap:2px}
-.mini-stats{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.mini-stat{padding:12px 0;border-bottom:1px solid #334a43}.mini-stat:nth-last-child(-n+2){border-bottom:0}.mini-stat span{display:block;color:#a3b4ab;font-size:10px}.mini-stat strong{display:block;margin-top:4px;font:600 21px var(--display);font-variant-numeric:tabular-nums}.status-card{display:flex;align-items:center;gap:10px;margin-top:13px;padding:11px 12px;border-radius:10px;background:#152722;color:#dce6dd;font-size:11px}.status-card .status-copy{min-width:0;overflow-wrap:anywhere}.event-rail{display:flex;align-items:center;gap:7px;overflow:auto;padding:1px 0 8px}.event-chip{flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:7px 9px;border:1px solid #3c554d;border-radius:8px;color:#b7c7bd;background:#1b322d;font:9px var(--mono)}.event-chip.current{border-color:var(--coral);color:#ffe1d9;background:#392e29}.event-chip.complete{border-color:#6c9a78;color:#c5e7c9}.event-chip i{width:6px;height:6px;border-radius:50%;background:#80958b}.event-chip.current i{background:var(--coral)}.event-chip.complete i{background:var(--ok)}.rail-empty{padding:9px 0;color:#94a79d;font-size:12px}.section-link{color:var(--coral-light);font-size:11px;font-weight:700;text-decoration:none}.section-link:hover{text-decoration:underline}
-.table-wrap{overflow:auto}.simple-table{width:100%;border-collapse:collapse;min-width:460px;font-size:12px}.simple-table th,.simple-table td{padding:11px 10px;text-align:left;border-bottom:1px solid #334a43}.simple-table th{color:#879c91;font:9px var(--mono);letter-spacing:.08em;text-transform:uppercase}.simple-table tr:last-child td{border-bottom:0}.simple-table td:first-child{font-weight:600}.amount{font-variant-numeric:tabular-nums;white-space:nowrap}.empty{padding:24px 18px;color:#97aaa0;text-align:center;font-size:12px}.report-list{display:grid;gap:15px}.report{border:1px solid #3a554c;border-radius:16px;overflow:hidden;background:#1b302c}.report-head{display:flex;justify-content:space-between;gap:15px;padding:18px 20px;background:#203832;border-bottom:1px solid #3a554c}.report-heading{min-width:0}.report-heading h3{margin:0;font:600 25px/1.05 var(--display);overflow-wrap:anywhere}.report-plan{margin-top:4px;color:#a6b9ae;font-size:12px}.report-money{text-align:right;font:600 26px/1 var(--display);white-space:nowrap}.report-money small{display:block;margin-top:5px;color:#a6b8ae;font:10px var(--mono)}.badges,.guardrails,.report-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px}.badge{display:inline-flex;align-items:center;padding:4px 8px;border-radius:99px;font:9px var(--mono);letter-spacing:.035em;line-height:1.4}.badge.clean,.badge.ALLOW{background:#274b3a;color:#c4edcc;border:1px solid #427a57}.badge.DRAFT_ONLY{background:#233e57;color:#c6dafa;border:1px solid #426d90}.badge.REDACTED{background:#514321;color:#ffe09a;border:1px solid #88703a}.badge.BLOCK,.badge.KILLED,.badge.alert{background:#592a25;color:#ffb2a7;border:1px solid #aa4a3c}.badge.neutral{background:#344740;color:#d3ddd5;border:1px solid #51645c}.report-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(240px,.85fr)}.report-block{padding:16px 20px;min-width:0}.report-block+.report-block{border-left:1px solid #3a554c}.report-block h4{margin:0 0 10px;color:#e6e9df;font:600 16px var(--display)}.report-note{margin:9px 0 0;color:#a5b6ad;font-size:11px}.plan-table{width:100%;border-collapse:collapse;min-width:490px;font-size:11px}.plan-table th,.plan-table td{text-align:left;padding:8px;border-bottom:1px solid #344c44;white-space:nowrap}.plan-table th{font:9px var(--mono);color:#91a59a}.plan-table td:first-child{white-space:normal;min-width:110px}.plan-table a{color:#b6d5f4;text-decoration:none}.plan-table a:hover{text-decoration:underline}.plan-table .gain{color:#bde6c3;font-weight:700}.findings{margin:9px 0 0;padding-left:17px;color:#c7d2ca;font-size:11px}.findings li+li{margin-top:5px}.report-bottom{border-top:1px solid #3a554c;padding:15px 20px}.report-bottom h4{margin:0 0 8px;font:600 16px var(--display)}.report-link,.action-btn{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:7px 10px;border:1px solid #60796e;border-radius:8px;background:#2a4840;color:#e7ede5;text-decoration:none;font-size:10px;font-weight:700}.action-btn:hover,.report-link:hover{background:#385a50}.report-link.hot{background:#425e4d;border-color:#89a17e}.draft-details{flex-basis:100%;border:1px solid #3b554c;border-radius:9px;padding:8px 10px}.draft-details summary{cursor:pointer;color:#c7d8cd;font-size:11px;font-weight:700}.draft-text{white-space:pre-wrap;overflow-wrap:anywhere;color:#dbe4dc;background:#142520;border-radius:8px;padding:12px;font:11px/1.6 var(--body);max-height:280px;overflow:auto}.trace-name{margin-top:9px;color:#8ea398;font:9px var(--mono);overflow-wrap:anywhere}.toggle-row{display:flex;justify-content:center;margin-top:14px}.approval-list{list-style:none;padding:0;margin:0}.approval-item{padding:17px 19px;border-bottom:1px solid #354e47}.approval-item:last-child{border-bottom:0}.approval-title{font:600 20px var(--display)}.approval-summary{margin:4px 0 11px;color:#aebeb5;font-size:11px;overflow-wrap:anywhere}.approval-item details summary{cursor:pointer;color:#d2dfd4;font-size:11px;font-weight:700}.approval-item details pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#d7e1d8;background:#142520;padding:12px;border-radius:8px;font:11px var(--body)}.approval-buttons{display:flex;gap:8px;margin-top:12px}.approve{background:#b4dfbf;color:#12261d;border-color:#b4dfbf}.reject{background:transparent;color:#efb2a9;border-color:#9a5046}.feedback{min-height:18px;padding:0 19px 12px;color:#c0d1c5;font-size:11px}.feedback:empty{display:none}
-.rules-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;padding:19px}.rules-form label{display:grid;gap:6px;color:#b4c4ba;font-size:11px}.rules-form input{width:100%;height:42px;padding:0 12px;border:1px solid #526b60;border-radius:9px;background:#12241f;color:var(--cream);font-variant-numeric:tabular-nums}.rules-hint{padding:0 19px 18px;color:#94a89c;font-size:11px}.rules-footer{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:0 19px 18px}.rule-save{border:1px solid var(--coral-light);background:var(--coral);color:#211c19;border-radius:9px;padding:10px 15px;font-size:11px;font-weight:700}.rule-save:hover{background:#f18d86}.rules-feedback{color:#c8d9cc;font-size:11px}
-.events{list-style:none;margin:0;padding:0;max-height:calc(100vh - 260px);min-height:200px;overflow:auto}.event-row{position:relative;padding:15px 19px 15px 37px;border-bottom:1px solid #344b43;overflow-wrap:anywhere}.event-row:before{content:"";position:absolute;left:19px;top:21px;width:7px;height:7px;border-radius:50%;background:#799187}.event-row:last-child{border-bottom:0}.event-row[data-verdict="ALLOW"]:before{background:var(--ok)}.event-row[data-verdict="DRAFT_ONLY"]:before{background:var(--blue)}.event-row[data-verdict="REDACTED"]:before{background:var(--gold)}.event-row[data-verdict="BLOCK"],.event-row[data-verdict="KILLED"]:before{background:var(--red)}.event-top{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.event-state{font:600 16px var(--display);letter-spacing:.02em}.timestamp{margin-left:auto;color:#849a8e;font-size:9px;white-space:nowrap}.event-detail{margin:6px 0 0;color:#b8c8be;font-size:11px;white-space:pre-wrap}.event-tool{display:inline-block;margin-top:7px;color:#c8d6cd;background:#142520;padding:4px 7px;border-radius:5px;font:10px var(--mono)}.tool-fields{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:9px 0 0;font:10px/1.6 var(--mono)}.tool-fields dt{color:#8fa397}.tool-fields dd{margin:0;color:#d1ddd3;overflow-wrap:anywhere;white-space:pre-wrap}.log-empty{padding:25px;color:#94a79b;text-align:center;font-size:12px}.log-controls{display:flex;gap:9px;align-items:center}
-@media(min-width:1500px){.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:1080px){.sidebar{width:205px}.workspace{margin-left:205px}.overview-grid{grid-template-columns:1fr}.hero{min-height:220px}.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:760px){.sidebar{position:sticky;inset:0 0 auto;width:auto;height:auto;padding:9px 12px;background:#0c1916;border:0;border-bottom:1px solid #29413b;display:block}.brand{padding:0;display:inline-flex}.brand-mark{width:33px;height:33px;border-radius:10px}.brand-name{font-size:20px}.brand-sub{font-size:8px}.sidebar .nav-label,.side-spacer,.system-card,.sidebar-foot{display:none}.sidebar .nav{position:fixed;z-index:30;left:0;right:0;bottom:0;padding:7px 5px calc(7px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;gap:2px;background:#0c1916;border-top:1px solid #385249}.nav a{flex:1;min-width:0;min-height:46px;flex-direction:column;justify-content:center;gap:1px;padding:4px 2px;border-radius:8px;font-size:8px}.nav-icon{height:18px}.nav-count{position:absolute;margin:0 0 26px 19px;min-width:16px;padding:0 4px;font-size:8px}.workspace{margin-left:0}.topbar{height:61px;padding:0 14px;position:sticky}.crumb{font-size:8px}.top-actions{gap:7px}.run-state{padding:6px 8px;font-size:8px}.kill{padding:8px 10px;font-size:9px}.resume-top{padding:8px 9px;font-size:9px}main{padding:21px 14px 88px}.page-head{align-items:flex-start;margin-bottom:17px}.page-head h1{font-size:36px}.page-head p{font-size:12px}.panel-head{padding:14px 15px}.panel-body{padding:15px}.hero{padding:24px 20px;min-height:226px}.hero h2{font-size:42px}.metrics{gap:8px}.metric{min-height:108px;padding:12px 11px}.metric-label{font-size:9px}.metric-value{font-size:26px}.metric-value.multi{font-size:15px}.report-head{padding:15px}.report-heading h3{font-size:23px}.report-money{font-size:22px}.report-grid{grid-template-columns:1fr}.report-block+.report-block{border-left:0;border-top:1px solid #3a554c}.report-block{padding:14px 15px}.report-bottom{padding:14px 15px}.events{max-height:calc(100vh - 220px)}.event-row{padding-left:33px}.event-row:before{left:15px}.timestamp{font-size:8px}.simple-table{min-width:400px}}
-@media(max-width:440px){.run-state{display:none}.page-head{display:block}.page-head .micro{display:block}.hero{min-height:252px}.hero h2{font-size:38px}.run-actions{align-items:stretch;flex-direction:column}.run-actions button{width:100%}.upload-zone{width:100%}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{min-height:101px}.mini-stat strong{font-size:19px}.rules-form{grid-template-columns:1fr}.report-head{gap:8px;flex-direction:column}.report-money{text-align:left}.report-money small{display:inline;margin-left:6px}.panel-head h2{font-size:19px}.event-chip{font-size:8px}.timestamp{margin-left:0;flex-basis:100%}.tool-fields{grid-template-columns:1fr;gap:0}.tool-fields dd{margin-bottom:5px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
-/* Keep navigation, the kill control, and cards inside narrow phone viewports. */
-@media(max-width:760px){.run-state{display:none}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.rules-form{grid-template-columns:1fr}.report-head{flex-direction:column}.report-money{text-align:left}.page-head>span{display:block;margin-top:8px;overflow-wrap:anywhere}.metric-value.multi span{display:block}}
-@media(max-width:760px){body{overflow-x:hidden}.sidebar .nav{width:100vw;left:0;right:auto}.topbar .crumb{max-width:calc(100vw - 210px);overflow:hidden;white-space:nowrap}.top-actions{position:fixed;top:67px;right:12px;z-index:40;margin:0}.page-head h1,.hero h2{max-width:100%;overflow-wrap:anywhere}.upload-zone{flex-wrap:wrap}.upload-zone .micro{font-size:8px;letter-spacing:.04em;overflow-wrap:anywhere}}
-@media(max-width:440px){.topbar{gap:8px}.top-actions{margin-left:auto}.kill{padding:8px 9px;font-size:9px}.page-head h1{font-size:clamp(30px,8vw,36px)}.hero h2{font-size:36px}}
-.metric-value.run-cost{font-size:19px;white-space:nowrap;letter-spacing:-.04em}
-.mail-source{display:flex;flex-wrap:wrap;gap:4px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--ink)}
-.mail-source button{border:0;border-radius:999px;background:transparent;color:var(--muted);padding:5px 10px;font-size:11px;font-weight:700}
-.mail-source button[aria-pressed="true"]{background:var(--cream);color:var(--ink)}
-.mail-warning{margin:0 0 10px;padding:8px 10px;border:1px solid var(--coral);border-radius:8px;background:#392e29;color:var(--coral-light);font-size:12px}
-.mail-events{max-height:8rem;overflow:auto;padding:0;list-style:none;margin:0}
-.mail-events:empty{display:none}
-.mock-buttons{display:flex;flex-wrap:wrap;gap:8px}
-.mock-feedback{margin:8px 0;min-height:1.55em;color:var(--ok);font-size:12px}
-.mock-feedback.error{color:var(--coral-light)}
-.mock-mailboxes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.mock-box{background:var(--panel-soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
-.mock-box h3{margin:0 0 6px;font:700 17px var(--display)}
-.mock-list{list-style:none;margin:0;padding:0;max-height:15rem;overflow:auto;overflow-wrap:anywhere}
-.mock-list li{padding:8px 0;border-top:1px solid var(--line);font-size:12px}
-.mock-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.mock-list small{display:block;color:var(--muted)}
-.mock-list summary{cursor:pointer;font-weight:600}
-.mock-list pre{margin:8px 0 0;white-space:pre-wrap;font:inherit}
-@media(max-width:600px){.mock-mailboxes{grid-template-columns:1fr}}
-.clear-group{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
-.clear-group button{white-space:nowrap}
-.clear-group [hidden]{display:none}
-#clear-feedback:not(:empty){padding:8px 12px;border-bottom:1px solid var(--line);color:var(--coral-light);font-size:12px}
-.popup-setting{display:flex;align-items:center;gap:10px;margin:0 20px 16px;font-size:13px}
-.popup-setting input{accent-color:var(--coral);width:17px;height:17px}
-.report-dialog{color:var(--cream);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);width:min(880px,calc(100% - 24px));max-height:90vh;padding:0;overflow:auto;box-shadow:0 20px 80px #0008}
-.report-dialog::backdrop{background:#07110ecc}
-.dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
-.dialog-head h2{margin:0;font:700 24px var(--display)}
-.dialog-content{padding:12px 16px 16px}
-.report-outcome{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}
-.halt-details{margin:0 0 10px;border:1px solid var(--coral);background:#392e29;border-radius:9px;padding:10px 12px;color:var(--coral-light);overflow-wrap:anywhere}
-.halt-details p{margin:3px 0}
-.vendor-trust{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 16px;padding:8px 10px;border-radius:8px;background:#392e29;color:var(--coral-light);font-size:12px}
-.vendor-trust.trusted{background:var(--panel-soft);color:var(--ok)}
-.vendor-feedback{flex-basis:100%}
+:root{
+  --font-display:'Plus Jakarta Sans','Inter',system-ui,sans-serif;
+  --font-body:'Inter',system-ui,sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,monospace;
+
+  --outer-bg:#dce3ee;
+  --shell-bg:linear-gradient(135deg,#f0f4f9 0%,#e7edf5 55%,#eef2f8 100%);
+  --rail-bg:linear-gradient(180deg,#ffffff 0%,#f8fafc 100%);
+  --rail-border:rgba(15,23,42,.08);
+  --rail-ink:#0f172a;
+  --rail-muted:#475569;
+  --rail-hover:rgba(15,23,42,.05);
+  --rail-active-bg:#0f172a;
+  --rail-active-ink:#ffffff;
+  --rail-glass:#f1f5f9;
+  --rail-glass-border:rgba(15,23,42,.09);
+
+  --surface:rgba(255,255,255,.88);
+  --surface-strong:#ffffff;
+  --surface-soft:rgba(241,245,249,.82);
+  --surface-hover:#f8fafc;
+  --border:rgba(15,23,42,.08);
+  --border-strong:rgba(15,23,42,.15);
+  --shadow:0 8px 26px rgba(30,41,59,.05),0 1px 2px rgba(15,23,42,.04);
+  --shadow-lg:0 22px 56px rgba(30,41,59,.13);
+
+  --ink:#0f172a;
+  --ink-soft:#475569;
+  --muted:#64748b;
+  --btn-dark-bg:#0f172a;
+  --btn-dark-ink:#ffffff;
+
+  --accent:#f9572b;
+  --accent-hover:#e0441a;
+  --accent-soft:rgba(249,87,43,.11);
+  --lime:#d9f99d;
+  --lime-ink:#1a2e05;
+  --ok:#16a34a;
+  --ok-soft:rgba(22,163,74,.12);
+  --blue:#2563eb;
+  --blue-soft:rgba(37,99,235,.10);
+  --warn:#d97706;
+  --warn-soft:rgba(217,119,6,.12);
+  --danger:#dc2626;
+  --danger-soft:rgba(220,38,38,.11);
+
+  --radius-xl:22px;
+  --radius-lg:16px;
+  --radius-md:12px;
+  --radius-pill:999px;
+}
+
+[data-theme="dark"]{
+  color-scheme:dark;
+  --outer-bg:#070b12;
+  --shell-bg:linear-gradient(135deg,#0d1421 0%,#0a101b 55%,#101827 100%);
+  --rail-bg:linear-gradient(170deg,#162134 0%,#111a2b 55%,#0c1320 100%);
+  --rail-border:rgba(148,163,184,.12);
+  --rail-ink:#f8fafc;
+  --rail-muted:rgba(203,213,225,.70);
+  --rail-hover:rgba(255,255,255,.08);
+  --rail-active-bg:#f8fafc;
+  --rail-active-ink:#0f172a;
+  --rail-glass:rgba(255,255,255,.05);
+  --rail-glass-border:rgba(148,163,184,.15);
+
+  --surface:rgba(20,29,46,.84);
+  --surface-strong:#162033;
+  --surface-soft:rgba(15,23,42,.74);
+  --surface-hover:#1d2a42;
+  --border:rgba(148,163,184,.13);
+  --border-strong:rgba(148,163,184,.24);
+  --shadow:0 10px 28px rgba(0,0,0,.32),0 1px 2px rgba(0,0,0,.22);
+  --shadow-lg:0 26px 66px rgba(0,0,0,.55);
+
+  --ink:#f1f5f9;
+  --ink-soft:#cbd5e1;
+  --muted:#94a3b8;
+  --btn-dark-bg:#f8fafc;
+  --btn-dark-ink:#0f172a;
+
+  --accent:#ff6438;
+  --accent-hover:#ff7a54;
+  --accent-soft:rgba(255,100,56,.16);
+  --lime:#bef264;
+  --lime-ink:#142604;
+  --ok:#4ade80;
+  --ok-soft:rgba(74,222,128,.14);
+  --blue:#60a5fa;
+  --blue-soft:rgba(96,165,250,.15);
+  --warn:#fbbf24;
+  --warn-soft:rgba(251,191,36,.15);
+  --danger:#f87171;
+  --danger-soft:rgba(248,113,113,.16);
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;min-height:100vh;
+  background:var(--outer-bg);color:var(--ink);
+  font:14px/1.5 var(--font-body);
+  -webkit-font-smoothing:antialiased;
+  transition:background .22s ease,color .22s ease;
+}
+button,input{font:inherit}
+button{cursor:pointer;transition:transform .14s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease,opacity .18s ease}
+button:disabled{cursor:not-allowed;opacity:.5}
+button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+.num{font-variant-numeric:tabular-nums}
+
+/* Framed App Shell */
+.app-frame{
+  max-width:1460px;min-height:calc(100vh - 24px);margin:12px auto;
+  border-radius:26px;background:var(--shell-bg);border:1px solid var(--border);
+  box-shadow:var(--shadow-lg);
+  display:grid;grid-template-columns:236px minmax(0,1fr);overflow:hidden;
+}
+
+/* Left Sidebar */
+.sidebar{
+  background:var(--rail-bg);color:var(--rail-ink);border-right:1px solid var(--rail-border);
+  padding:22px 16px 18px;display:flex;flex-direction:column;gap:22px;
+}
+.brand{display:flex;align-items:center;gap:12px;padding:2px 6px}
+.brand-mark{
+  width:38px;height:38px;border-radius:12px;
+  background:var(--accent);
+  border:none;
+  box-shadow:0 8px 20px rgba(249,87,43,.36);
+  display:grid;place-items:center;flex-shrink:0;
+  transition:transform .18s ease,box-shadow .18s ease;
+}
+.brand:hover .brand-mark{transform:scale(1.05);box-shadow:0 10px 24px rgba(249,87,43,.46)}
+.brand-mark svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.brand-name{font:800 20px/1 var(--font-display);letter-spacing:-.03em;color:var(--rail-ink)}
+
+.nav{display:grid;gap:5px}
+.nav a{
+  height:43px;padding:0 13px;border-radius:12px;color:var(--rail-muted);
+  font:600 13.5px var(--font-body);display:flex;align-items:center;gap:11px;text-decoration:none;
+  transition:background .16s ease,color .16s ease,transform .14s ease;
+}
+.nav a:hover{background:var(--rail-hover);color:var(--rail-ink);text-decoration:none;transform:translateX(2px)}
+.nav a[aria-current="page"]{background:var(--rail-active-bg);color:var(--rail-active-ink);box-shadow:0 6px 18px rgba(15,23,42,.14);transform:none}
+.nav svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.nav-badge{
+  margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:var(--radius-pill);
+  background:var(--accent);color:#fff;font:700 10px/20px var(--font-mono);text-align:center;
+}
+.side-spacer{flex:1}
+
+.health-card{
+  background:var(--rail-glass);border:1px solid var(--rail-glass-border);
+  backdrop-filter:blur(14px);border-radius:var(--radius-lg);padding:13px 14px;
+}
+.health-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.health-title{font:600 12px var(--font-display)}
+.secure-pill{padding:2px 8px;border-radius:6px;background:var(--lime);color:var(--lime-ink);font:700 10px var(--font-mono)}
+.health-rows{display:grid;gap:6px;font-size:11.5px}
+.health-row{display:flex;justify-content:space-between;gap:8px}
+.health-row span{color:var(--rail-muted)}
+.health-row strong{font-weight:600;color:var(--rail-ink)}
+
+/* Main Workspace */
+.workspace{display:flex;flex-direction:column;min-width:0}
+.topbar{
+  padding:18px 26px 12px;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+}
+.page-title-wrap{display:flex;align-items:center;gap:11px}
+.page-title{margin:0;font:700 21px/1.1 var(--font-display);letter-spacing:-.025em}
+.live-pill{
+  display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:var(--radius-pill);
+  background:var(--surface);border:1px solid var(--border);font:600 10.5px var(--font-mono);color:var(--ink-soft);
+}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);position:relative}
+.dot.running{background:var(--ok);animation:pulseDot 1.3s ease-in-out infinite}
+.dot.off{background:var(--muted)}
+.dot.alert{background:var(--accent);animation:pulseAlert 1.3s ease-in-out infinite}
+@keyframes pulseDot{0%,100%{box-shadow:0 0 0 0 rgba(22,163,74,.55)}50%{box-shadow:0 0 0 6px rgba(22,163,74,0)}}
+@keyframes pulseAlert{0%,100%{box-shadow:0 0 0 0 rgba(249,87,43,.55)}50%{box-shadow:0 0 0 6px rgba(249,87,43,0)}}
+
+.top-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.icon-btn{
+  width:38px;height:38px;border-radius:50%;border:1px solid var(--border);
+  background:var(--surface);color:var(--ink);display:grid;place-items:center;box-shadow:var(--shadow);
+}
+.icon-btn:hover{background:var(--surface-strong);transform:translateY(-1px) rotate(12deg)}
+.icon-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+.resume-btn{
+  height:38px;padding:0 15px;border-radius:var(--radius-pill);
+  border:1px solid var(--border-strong);background:var(--surface-strong);color:var(--ink);font:600 12px var(--font-body);
+}
+.resume-btn[hidden]{display:none!important}
+.reset-btn{
+  height:38px;padding:0 14px;border-radius:var(--radius-pill);
+  border:1px solid var(--border-strong);background:var(--surface);color:var(--ink-soft);
+  font:600 12px var(--font-body);display:inline-flex;align-items:center;gap:6px;
+  box-shadow:var(--shadow);
+}
+.reset-btn:hover:not(:disabled){border-color:var(--danger);color:var(--danger);background:var(--danger-soft);transform:translateY(-1px)}
+.reset-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.kill-btn{
+  height:38px;padding:0 17px;border-radius:var(--radius-pill);border:none;background:var(--accent);color:#fff;
+  font:700 11.5px var(--font-mono);letter-spacing:.05em;
+  display:inline-flex;align-items:center;gap:7px;box-shadow:0 8px 20px rgba(249,87,43,.32);
+}
+.kill-btn:hover:not(:disabled){background:var(--accent-hover);transform:translateY(-1px);box-shadow:0 10px 24px rgba(249,87,43,.42)}
+.kill-btn:active:not(:disabled){transform:translateY(1px)}
+.kill-btn svg{width:12px;height:12px;fill:currentColor}
+
+main{flex:1;padding:6px 26px 26px;min-width:0}
+.screen{display:none}
+.screen.active{display:block;animation:fadeSlide .24s cubic-bezier(.22,1,.36,1) both}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.demo-banner{
+  margin-bottom:14px;padding:8px 14px;border-radius:var(--radius-md);
+  background:var(--blue-soft);border:1px solid rgba(37,99,235,.2);
+  color:var(--ink);font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.demo-banner[hidden]{display:none!important}
+
+.kill-forensic{
+  margin-bottom:14px;padding:12px 16px;border-radius:var(--radius-lg);
+  background:var(--danger-soft);border:1px solid var(--danger);color:var(--danger);
+  font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  animation:fadeSlide .2s ease both;
+}
+.kill-forensic[hidden]{display:none!important}
+.kill-forensic strong{font:700 12px var(--font-mono);letter-spacing:.03em}
+
+
+/* Overview 2-Column Layout */
+.overview-layout{
+  display:grid;grid-template-columns:minmax(0,1.42fr) minmax(320px,.95fr);
+  gap:16px;align-items:start;
+}
+.left-stack{display:grid;gap:16px;min-width:0}
+
+/* Cards */
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-xl);box-shadow:var(--shadow);
+  backdrop-filter:blur(16px);padding:18px 20px;min-width:0;
+  transition:border-color .2s ease,box-shadow .2s ease;
+}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.card-title{margin:0;font:700 15px/1.2 var(--font-display);letter-spacing:-.01em}
+.card-sub{font:500 10.5px var(--font-mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+
+/* Intake Card */
+.intake-card.dragging{border-color:var(--accent);background:var(--accent-soft)}
+.intake-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.btn-primary{
+  height:40px;padding:0 17px;border-radius:var(--radius-pill);
+  border:none;background:var(--btn-dark-bg);color:var(--btn-dark-ink);font:600 13px var(--font-body);
+}
+.btn-primary:hover:not(:disabled){opacity:.9;transform:translateY(-1px)}
+.btn-secondary{
+  height:40px;padding:0 15px;border-radius:var(--radius-pill);
+  border:1px solid var(--border-strong);background:var(--surface-strong);color:var(--ink);font:600 13px var(--font-body);
+}
+.btn-secondary:hover:not(:disabled){background:var(--surface-hover);transform:translateY(-1px)}
+.drop-hint{font-size:11.5px;color:var(--muted);margin-top:9px}
+
+.status-line{
+  margin-top:12px;padding-top:11px;border-top:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  font-size:12px;color:var(--ink-soft);
+}
+.status-line.error{color:var(--danger)}
+
+.rail-wrap{display:flex;align-items:center;gap:7px;overflow-x:auto;margin-top:11px;padding-bottom:2px}
+.rail-wrap:empty{display:none}
+.step-chip{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;
+  padding:5px 10px;border-radius:var(--radius-pill);
+  background:var(--surface-soft);border:1px solid var(--border);
+  font:600 10px var(--font-mono);color:var(--ink-soft);
+  animation:popIn .2s ease both;
+}
+@keyframes popIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+.step-chip i{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.step-chip.current{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.step-chip.current i{background:var(--accent);animation:pulseAlert 1.2s infinite}
+.step-chip.complete{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+.step-chip.complete i{background:var(--ok)}
+
+/* 3-Column KPI Row */
+.kpi-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.kpi{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);box-shadow:var(--shadow);
+  padding:15px 16px;display:flex;flex-direction:column;justify-content:space-between;min-height:108px;
+  transition:transform .16s ease,border-color .16s ease;
+}
+.kpi:hover{transform:translateY(-2px);border-color:var(--border-strong)}
+.kpi-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.kpi-label{font:600 11.5px var(--font-body);color:var(--muted)}
+.kpi-val{margin-top:6px;font:700 clamp(18px,1.8vw,24px)/1.1 var(--font-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.kpi-val.multi span{display:block}
+.kpi-foot{margin-top:6px;font:500 10.5px var(--font-mono);color:var(--muted)}
+.delta-pill{padding:2px 7px;border-radius:6px;background:var(--lime);color:var(--lime-ink);font:700 9.5px var(--font-mono)}
+.cost-bar{width:100%;height:4px;border-radius:99px;background:var(--border);overflow:hidden;margin-top:6px}
+.cost-fill{height:100%;width:0%;background:var(--accent);border-radius:99px;transition:width .4s ease}
+
+/* Mock Gmail Sandbox Card */
+.seg-toggle{
+  display:inline-flex;padding:3px;border-radius:var(--radius-pill);
+  background:var(--surface-soft);border:1px solid var(--border);
+}
+.seg-toggle button{
+  border:none;background:transparent;color:var(--muted);
+  padding:5px 12px;border-radius:var(--radius-pill);font:600 11.5px var(--font-body);
+}
+.seg-toggle button.active{background:var(--btn-dark-bg);color:var(--btn-dark-ink)}
+
+.mock-triggers{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:11px}
+.mock-btn{
+  height:34px;padding:0 12px;border-radius:var(--radius-pill);
+  border:1px solid var(--border-strong);background:var(--surface-strong);color:var(--ink);
+  font:600 11.5px var(--font-body);
+}
+.mock-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+.mock-progress{margin-left:2px;font:500 10.5px var(--font-mono);font-variant-numeric:tabular-nums;opacity:.8}
+.mock-btn.trap{border-color:rgba(249,87,43,.35);color:var(--accent);background:var(--accent-soft)}
+.mock-btn.trap:hover:not(:disabled){background:var(--accent);color:#fff}
+.mock-note{font-size:11.5px;color:var(--ink-soft);min-height:18px;margin:0 0 12px}
+
+.mock-subtabs{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:10px;
+}
+.mock-tab-btns{display:flex;gap:6px}
+.mock-tab-btn{
+  border:none;background:transparent;color:var(--muted);
+  padding:5px 10px;border-radius:8px;font:600 12px var(--font-body);
+  display:inline-flex;align-items:center;gap:6px;
+}
+.mock-tab-btn.active{background:var(--surface-soft);color:var(--ink)}
+.mock-clear{border:none;background:transparent;color:var(--muted);font:500 11px var(--font-mono);padding:4px 6px}
+.mock-clear:hover{color:var(--danger)}
+
+.mock-list{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:310px;overflow-y:auto}
+.mock-item{
+  padding:10px 12px;border-radius:var(--radius-md);
+  background:var(--surface-soft);border:1px solid var(--border);
+  animation:popIn .2s ease both;
+}
+.mock-item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.mock-item-subj{font:600 12.5px/1.3 var(--font-body);color:var(--ink)}
+.mock-item-meta{margin-top:4px;font:500 10.5px var(--font-mono);color:var(--muted);overflow-wrap:anywhere}
+
+/* Tables & Badges */
+.table-wrap{overflow-x:auto}
+table.clean-table{width:100%;border-collapse:collapse;font-size:12.5px}
+table.clean-table th,table.clean-table td{padding:10px 9px;text-align:left;border-bottom:1px solid var(--border)}
+table.clean-table th{font:600 10px var(--font-mono);text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+table.clean-table tr:last-child td{border-bottom:0}
+table.clean-table td:first-child{font-weight:600}
+table.clean-table tbody tr.clickable{cursor:pointer;transition:background .15s ease}
+table.clean-table tbody tr.clickable:hover{background:var(--surface-soft)}
+
+.badge{
+  display:inline-flex;align-items:center;padding:3px 8px;border-radius:var(--radius-pill);
+  font:600 9.5px var(--font-mono);letter-spacing:.03em;white-space:nowrap;flex-shrink:0;
+}
+.badge.ALLOW,.badge.clean,.badge.SEEN{background:var(--ok-soft);color:var(--ok)}
+.badge.DRAFT_ONLY,.badge.UNSEEN{background:var(--blue-soft);color:var(--blue)}
+.badge.REDACTED{background:var(--warn-soft);color:var(--warn)}
+.badge.BLOCK,.badge.KILLED,.badge.alert{background:var(--danger-soft);color:var(--danger)}
+.badge.neutral{background:var(--surface-soft);color:var(--ink-soft);border:1px solid var(--border)}
+
+/* Live Run Log, Reports, Approvals, Rules */
+.event-list{list-style:none;margin:0;padding:0;max-height:540px;overflow:auto}
+.event-item{padding:13px 4px 13px 20px;border-bottom:1px solid var(--border);position:relative;animation:fadeSlide .18s ease both}
+.event-item:last-child{border-bottom:0}
+.event-item::before{content:"";position:absolute;left:4px;top:19px;width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.event-item[data-verdict="ALLOW"]::before{background:var(--ok)}
+.event-item[data-verdict="DRAFT_ONLY"]::before{background:var(--blue)}
+.event-item[data-verdict="REDACTED"]::before{background:var(--warn)}
+.event-item[data-verdict="BLOCK"]::before,.event-item[data-verdict="KILLED"]::before{background:var(--danger)}
+.event-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.event-state{font:700 13px var(--font-display)}
+.event-time{margin-left:auto;font:500 11px var(--font-mono);color:var(--muted)}
+.event-detail{margin:5px 0 0;color:var(--ink-soft);font-size:12px;white-space:pre-wrap}
+.event-code{display:inline-block;margin-top:6px;padding:3px 8px;border-radius:6px;background:var(--surface-soft);border:1px solid var(--border);font:500 11px var(--font-mono)}
+.tool-dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:8px 0 0;font:11px/1.5 var(--font-mono)}
+.tool-dl dt{color:var(--muted)}
+.tool-dl dd{margin:0;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+
+.report-stack{display:grid;gap:14px}
+.report-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-xl);box-shadow:var(--shadow);overflow:hidden}
+.report-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;background:var(--surface-soft)}
+.report-head h3{margin:0;font:700 18px/1.15 var(--font-display)}
+.report-plan{margin:4px 0 0;color:var(--muted);font-size:12px}
+.report-price{text-align:right}
+.report-price strong{font:700 20px/1 var(--font-display);font-variant-numeric:tabular-nums}
+.report-price small{display:block;margin-top:4px;font:500 11px var(--font-mono);color:var(--muted)}
+.report-body{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(240px,.85fr)}
+.report-col{padding:16px 20px}
+.report-col+.report-col{border-left:1px solid var(--border)}
+.report-col h4{margin:0 0 10px;font:700 13px var(--font-display)}
+.report-foot{padding:13px 20px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.badges-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.findings-list{margin:10px 0 0;padding-left:16px;font-size:12px;color:var(--ink-soft)}
+.findings-list li+li{margin-top:4px}
+.draft-box{flex-basis:100%;margin-top:8px;padding:10px 12px;border-radius:var(--radius-md);border:1px solid var(--border);background:var(--surface-soft)}
+.draft-box summary{cursor:pointer;font:600 12px var(--font-body)}
+.draft-box pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 var(--font-body);margin:8px 0;color:var(--ink-soft)}
+.chip-btn{padding:7px 13px;border-radius:var(--radius-pill);border:1px solid var(--border-strong);background:var(--surface-strong);color:var(--ink);font:600 11px var(--font-body);display:inline-flex;align-items:center;gap:6px}
+.chip-btn:hover{background:var(--surface-hover);text-decoration:none}
+.chip-btn.approve{background:var(--ok);border-color:var(--ok);color:#fff}
+.chip-btn.reject{background:transparent;border-color:var(--danger);color:var(--danger)}
+
+.approval-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.approval-card{padding:16px 18px;border-radius:var(--radius-lg);border:1px solid var(--border);background:var(--surface-soft)}
+.approval-card strong{font:700 15px var(--font-display)}
+.approval-card p{margin:4px 0 10px;font-size:12px;color:var(--ink-soft)}
+.approval-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.rules-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.rules-grid label{display:grid;gap:6px;font:600 12px var(--font-body);color:var(--ink-soft)}
+.rules-grid input{height:42px;padding:0 14px;border-radius:var(--radius-md);border:1px solid var(--border-strong);background:var(--surface-strong);color:var(--ink);font-variant-numeric:tabular-nums}
+.empty-state{padding:22px 14px;text-align:center;color:var(--muted);font-size:12.5px}
+.feedback{margin-top:10px;font-size:12px;color:var(--ok);min-height:18px}
+
+/* Floating Toast Notification */
+.toast-wrap{position:fixed;right:22px;bottom:22px;z-index:99;display:grid;gap:8px;pointer-events:none}
+.toast{
+  pointer-events:auto;
+  padding:11px 16px;border-radius:14px;
+  background:var(--btn-dark-bg);color:var(--btn-dark-ink);
+  font:600 12.5px var(--font-body);
+  box-shadow:0 14px 36px rgba(15,23,42,.28);
+  animation:fadeSlide .2s ease both;
+}
+.toast.danger{background:var(--accent);color:#fff}
+
+@media(max-width:1120px){.overview-layout{grid-template-columns:1fr}}
+@media(max-width:920px){
+  .app-frame{grid-template-columns:minmax(0,1fr);margin:0;border-radius:0;min-height:100vh}
+  .sidebar{min-width:0;padding:14px 16px;gap:12px}
+  .nav{display:flex;min-width:0;overflow-x:auto;gap:6px}
+  .nav a{flex:0 0 auto;height:36px;padding:0 12px}
+  .side-spacer,.health-card{display:none}
+}
+@media(max-width:680px){
+  .topbar,main{padding-left:14px;padding-right:14px}
+  .kpi-row,.rules-grid,.report-body{grid-template-columns:1fr}
+  .report-col+.report-col{border-left:0;border-top:1px solid var(--border)}
+}
+
+[hidden]{display:none!important}
+.report-col,.table-wrap,.overview-layout>*{min-width:0}
+.report-dialog{width:min(820px,calc(100% - 24px));max-height:90dvh;padding:0;color:var(--ink);background:var(--surface-strong);border:1px solid var(--border-strong);border-radius:var(--radius-lg)}
+.report-dialog::backdrop{background:#090c15ad}
+.dialog-head,.dialog-content{padding:14px 18px}
+.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--border)}
+.report-outcome,.vendor-trust,.halt-details{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 16px}
+.vendor-trust,.halt-details{border:1px solid var(--border-strong);padding:8px;border-radius:8px}
+.halt-details{display:block;color:var(--danger);overflow-wrap:anywhere}
+.halt-details p{margin:2px 0}
+.vendor-trust.trusted{color:var(--ok)}
+.popup-setting{display:flex;align-items:center;gap:8px;margin-top:14px}
+#clear-feedback{margin:8px 0}
+@media(max-width:680px){
+  .topbar{flex-wrap:wrap;align-items:flex-start;gap:10px}
+  .top-controls{flex-wrap:wrap;max-width:100%}
+  .card-head,.report-head{flex-wrap:wrap}
+  .report-price{text-align:left}
+  .toast-wrap{right:12px;left:12px;bottom:12px}
+}
 </style>
 </head>
 <body>
-<div class="shell">
-<aside class="sidebar" aria-label="Primary navigation">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">B</span><div><span class="brand-name">BillGuard</span><span class="brand-sub">Watchtower · local</span></div></div>
-  <div class="nav-label mono">Workspace</div>
-  <nav class="nav" aria-label="Dashboard screens">
-    <a href="#overview" data-screen="overview"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="11" width="7" height="10" rx="1"/><rect x="3" y="14" width="8" height="7" rx="1"/></svg></span>Overview</a>
-    <a href="#live" data-screen="live"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h3l3-7 5 14 3-7h4"/><path d="M3 4v16h18"/></svg></span>Live run</a>
-    <a href="#reports" data-screen="reports"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 12h8M8 16h8"/></svg></span>Reports</a>
-    <a href="#approval-queue" data-screen="approvals"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v5c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg></span>Approvals<span id="approval-count" class="nav-count" hidden>0</span></a>
-    <a href="#budget-rules" data-screen="rules"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></span>Budget rules</a>
-  </nav>
-  <div class="side-spacer"></div>
-  <div class="system-card"><div class="system-line"><span><i id="side-dot" class="live-dot"></i> &nbsp;WATCHER STATUS</span><span id="side-state">READY</span></div><div class="side-note" id="side-note">Waiting for the next bill check.</div></div>
-  <div class="sidebar-foot">No payments · drafts wait for review</div>
-</aside>
-<div class="workspace">
-  <header class="topbar"><div class="crumb"><span>BillGuard</span><span>›</span><b id="crumb-current">Overview</b></div><div class="top-actions"><div class="run-state"><i id="top-dot" class="live-dot"></i><span id="top-state">READY</span></div><button id="resume" class="resume-top" type="button" hidden>Resume watcher</button><div class="clear-group">
-    <button id="clear-db" class="outline-btn" type="button">Clear DB</button>
-    <button id="confirm-clear" class="outline-btn" type="button" hidden>Confirm Clear?</button>
-    <button id="cancel-clear" class="outline-btn" type="button" hidden>Cancel</button>
-  </div><button id="kill" class="kill" type="button" disabled>KILL SWITCH</button></div></header>
-  <div id="clear-feedback" role="status"></div>
-  <main>
-    <section id="screen-overview" class="screen" aria-labelledby="overview-title">
-      <div class="page-head"><div><div class="eyebrow">YOUR RECURRING BILLS, IN VIEW</div><h1 id="overview-title">A calmer way to <em>keep watch.</em></h1><p>BillGuard spots changes, finds alternatives, and holds any email draft for your review.</p></div></div>
-      <div class="grid overview-grid">
-        <section class="hero" aria-label="Run controls"><div class="hero-content"><div class="eyebrow">WATCHTOWER / INTAKE</div><h2>Keep your bills<br><em>in check.</em></h2><p>Scan unread Gmail bills or inspect a file from your device. Dashboard uploads stay outside live spending totals.</p><div class="run-actions"><button id="gmail" class="primary-btn" type="button">Run Gmail Watchdog Now</button><div id="upload" class="upload-zone"><button id="upload-button" class="secondary-btn" type="button">Test Bill PDF</button><span class="micro">Drop file here · up to 15 MiB</span></div><input id="file" type="file" accept=".pdf,.eml,.txt,.html,.htm,.csv,.jpg,.jpeg,.png,.webp" hidden></div><p id="status" class="status-line" role="status" aria-live="polite">Loading dashboard…</p></div></section>
-        <section class="metrics" aria-label="Billing overview metrics">
-          <article class="metric accent"><span class="metric-label">Bills detected</span><strong id="count" class="metric-value">—</strong><span class="metric-sub">SAVED ANALYSIS REPORTS</span></article>
-          <article class="metric"><span class="metric-label">Monthly burn</span><strong id="monthly" class="metric-value multi">—</strong><span class="metric-sub">LIVE LEDGER · BY CURRENCY</span></article>
-          <article class="metric"><span class="metric-label">Annual burn</span><strong id="annual" class="metric-value multi">—</strong><span class="metric-sub">LIVE LEDGER · BY CURRENCY</span></article>
-          <article class="metric gold"><span class="metric-label">Estimated annual savings</span><strong id="savings" class="metric-value multi">—</strong><span class="metric-sub">PLAN COMPARISONS · BY CURRENCY</span></article>
-          <article class="metric blue"><span class="metric-label">LLM tokens</span><strong id="tokens" class="metric-value">0</strong><span class="metric-sub">VISIBLE RUN TOTAL</span></article>
-          <article class="metric"><span class="metric-label">Estimated run cost</span><strong id="cost" class="metric-value run-cost">$0.000000</strong><span class="metric-sub">USD · VISIBLE RUN TOTAL</span></article>
-        </section>
-        <section class="panel"><div class="panel-head"><h2>Run pulse</h2><span id="overview-run-id" class="micro">NO RUN SELECTED</span></div><div class="panel-body"><div id="overview-rail" class="event-rail" aria-label="Progress from received events"><div class="rail-empty">Run events will appear here.</div></div><div class="status-card"><i id="overview-dot" class="live-dot"></i><span id="overview-run-status" class="status-copy">Loading run status…</span></div></div></section>
-        <section class="panel" aria-labelledby="mock-title">
-          <div class="panel-head">
-            <h2 id="mock-title">Mock Gmail Sandbox</h2>
-            <div id="mail-source" class="mail-source" role="group" aria-label="Mail Source">
-              <button type="button" data-mode="mock" aria-pressed="false">Mock Gmail</button>
-              <button type="button" data-mode="gmail" aria-pressed="false">Real Gmail</button>
-            </div>
-          </div>
-          <div class="panel-body">
-            <p id="mail-warning" class="mail-warning" role="status" hidden></p>
-            <div id="mock-buttons" class="mock-buttons">
-              <button class="outline-btn" type="button" data-kind="hike">Send Hike Bill</button>
-              <button class="outline-btn" type="button" data-kind="trial">Send Trial Bill</button>
-              <button class="outline-btn" type="button" data-kind="normal">Send Normal Bill</button>
-              <button class="outline-btn" type="button" data-kind="duplicate">Send Duplicate</button>
-              <button class="outline-btn" type="button" data-kind="trap">Send Trap Bill</button>
-            </div>
-            <p id="mock-feedback" class="mock-feedback" role="status"></p>
-            <div class="mock-mailboxes">
-              <div class="mock-box"><h3>Mock Inbox</h3><ul id="mock-inbox" class="mock-list"><li>Loading inbox…</li></ul></div>
-              <div class="mock-box"><h3>Mock Drafts</h3><ul id="mock-drafts" class="mock-list"><li>Loading drafts…</li></ul></div>
-            </div>
-          </div>
-        </section>
-        <section class="panel"><div class="panel-head"><h2>Latest bills</h2><a class="section-link" href="#reports">All reports ↗</a></div><div id="overview-bills" class="table-wrap"><p class="empty">Loading bill history…</p></div></section>
+<div class="app-frame">
+  <!-- LEFT SIDEBAR -->
+  <aside class="sidebar" aria-label="Primary navigation">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 20V5h3v15M17 20V5h3v15M7 8h10M7 17h10M10 8v9m4-9v9"/></svg>
       </div>
+      <span class="brand-name">BillGate</span>
+    </div>
+
+    <nav class="nav" aria-label="Dashboard screens">
+      <a href="#overview" data-screen="overview" aria-current="page">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        Overview
+      </a>
+      <a href="#live" data-screen="live">
+        <svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+        Live Run
+      </a>
+      <a href="#reports" data-screen="reports">
+        <svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h6M9 16h6"/></svg>
+        Reports
+      </a>
+      <a href="#traces" data-screen="traces">Audit Traces</a>
+      <a href="#approval-queue" data-screen="approvals">
+        <svg viewBox="0 0 24 24"><path d="M12 3 4 6v5c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg>
+        Approvals
+        <span id="approval-count" class="nav-badge" hidden>0</span>
+      </a>
+      <a href="#budget-rules" data-screen="rules">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
+        Rules
+      </a>
+    </nav>
+
+    <div class="side-spacer"></div>
+
+    <div class="health-card">
+      <div class="health-head">
+        <span class="health-title">Guardrails</span>
+        <span class="secure-pill">Secure</span>
+      </div>
+      <div class="health-rows">
+        <div class="health-row"><span>Auto-Spend</span><strong>0 (Blocked)</strong></div>
+        <div class="health-row"><span>Outbound</span><strong>Draft Only</strong></div>
+        <div class="health-row"><span>Watcher</span><strong id="side-state">READY</strong></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT WORKSPACE -->
+  <div class="workspace">
+    <header class="topbar">
+      <div class="page-title-wrap">
+        <h1 id="page-title" class="page-title">Overview</h1>
+        <span class="live-pill"><i id="top-dot" class="dot"></i><span id="top-state">READY</span></span>
+      </div>
+      <div class="top-controls">
+        <span id="connection-mode" class="badge neutral" role="status">Checking connection</span>
+        <button id="theme-toggle" class="icon-btn" type="button" title="Toggle light and dark mode" aria-label="Toggle light and dark mode">
+          <svg id="theme-icon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
+        </button>
+        <button id="reset-ledger" class="reset-btn" type="button" title="Clear stored bills, reports, approvals and mock mail, and archive audit traces">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          Reset Ledger
+        </button>
+        <button id="confirm-clear" class="reset-btn" type="button" hidden>Confirm Clear?</button>
+        <button id="cancel-clear" class="reset-btn" type="button" hidden>Cancel</button>
+        <button id="resume" class="resume-btn" type="button" hidden>Resume watcher</button>
+        <button id="kill" class="kill-btn" type="button" disabled>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg>
+          KILL SWITCH
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <p id="clear-feedback" class="feedback" role="status" hidden></p>
+<div id="kill-forensic" class="kill-forensic" hidden>
+        <div><strong>KILL SWITCH FORENSIC SNAPSHOT</strong> · <span id="kill-forensic-text"></span></div>
+        <button id="kill-forensic-dismiss" class="chip-btn" type="button">Dismiss</button>
+      </div>
+      <div id="demo-banner" class="demo-banner" hidden>
+        <span><strong>Simulated preview</strong> · Start the local server to run the agent and verify real traces.</span>
+      </div>
+
+      <!-- SCREEN 1: OVERVIEW -->
+      <section id="screen-overview" class="screen active">
+        <div class="overview-layout">
+          <div class="left-stack">
+            <section id="upload" class="card intake-card" aria-label="Watchdog intake">
+              <div class="intake-actions">
+                <button id="gmail" class="btn-primary" type="button">Run Gmail Watchdog Now</button>
+                <button id="upload-button" class="btn-secondary" type="button">Test Bill PDF</button>
+                <input id="file" type="file" accept=".pdf,.eml,.txt,.html,.htm,.csv,.jpg,.jpeg,.png,.webp" hidden>
+              </div>
+              <div class="drop-hint">Or drop a bill / statement here (PDF, EML, HTML, CSV, TXT, image · max 15 MiB)</div>
+              <div id="status" class="status-line" role="status" aria-live="polite">
+                <span id="status-text">Loading dashboard…</span>
+                <span id="overview-run-id" class="card-sub"></span>
+              </div>
+              <div id="overview-rail" class="rail-wrap" aria-label="Live pipeline steps"></div>
+            </section>
+
+            <section class="kpi-row" aria-label="Key metrics">
+              <article class="kpi">
+                <div class="kpi-top"><span class="kpi-label">Monthly Burn</span><span class="card-sub">LIVE</span></div>
+                <div id="monthly" class="kpi-val multi">—</div>
+                <div class="kpi-foot">Annual: <strong id="annual" class="num">—</strong></div>
+              </article>
+              <article class="kpi">
+                <div class="kpi-top"><span class="kpi-label">Est. Savings</span><span class="delta-pill">Plans</span></div>
+                <div id="savings" class="kpi-val multi">—</div>
+                <div class="kpi-foot"><strong id="count">—</strong> bills analyzed</div>
+              </article>
+              <article class="kpi">
+                <div class="kpi-top"><span class="kpi-label">Run Cost</span><span class="card-sub">$0.25 CAP</span></div>
+                <div id="cost" class="kpi-val">$0.000000</div>
+                <div>
+                  <div class="cost-bar"><div id="cost-fill" class="cost-fill"></div></div>
+                  <div class="kpi-foot"><span id="tokens">0</span> tokens</div>
+                </div>
+              </article>
+            </section>
+
+            <section class="card">
+              <div class="card-head">
+                <h2 class="card-title">Latest Bills</h2>
+                <div class="approval-actions"><a href="/export/csv" class="chip-btn" download>Export CSV</a><a href="#reports" data-go="reports" class="chip-btn">All reports</a></div>
+              </div>
+              <div id="overview-bills" class="table-wrap"><p class="empty-state">Loading bill history…</p></div>
+            </section>
+          </div>
+
+          <!-- RIGHT COLUMN: MOCK GMAIL SANDBOX -->
+          <section class="card" aria-label="Mock Gmail Sandbox">
+            <div class="card-head">
+              <h2 class="card-title">Mock Gmail Sandbox</h2>
+              <div class="seg-toggle" role="group" aria-label="Mailbox mode">
+                <button id="mode-mock" type="button">Mock Gmail</button>
+                <button id="mode-real" type="button" class="active">Real Gmail</button>
+              </div>
+            </div>
+
+            <div class="mock-triggers">
+              <button class="mock-btn" type="button" data-mock-send="hike">Send Hike Bill</button>
+              <button class="mock-btn" type="button" data-mock-send="trial">Send Trial Bill <span id="mock-trial-progress" class="mock-progress">(0/3)</span></button>
+              <button class="mock-btn" type="button" data-mock-send="normal">Send Normal Bill <span id="mock-normal-progress" class="mock-progress">(0/6)</span></button>
+              <button class="mock-btn" type="button" data-mock-send="duplicate">Send Duplicate</button>
+              <button class="mock-btn trap" type="button" data-mock-send="trap">Send Trap Bill <span id="mock-trap-progress" class="mock-progress">(0/4)</span></button>
+            </div>
+            <p id="mock-note" class="mock-note" role="status">Switch to Mock Gmail to run zero-key demos without real IMAP credentials.</p>
+
+            <div class="mock-subtabs">
+              <div class="mock-tab-btns" style="flex-wrap:wrap">
+                <button id="tab-inbox" class="mock-tab-btn active" type="button">Inbox <span id="mock-inbox-count" class="badge neutral">0</span></button>
+                <button id="tab-drafts" class="mock-tab-btn" type="button">Drafts <span id="mock-drafts-count" class="badge neutral">0</span></button>
+                <button id="tab-radar" class="mock-tab-btn" type="button">Renewals <span id="radar-count" class="badge neutral">0</span></button>
+                <button id="tab-switches" class="mock-tab-btn" type="button" hidden>Switches <span id="switches-count" class="badge neutral">0</span></button>
+              </div>
+              <button id="mock-clear" class="mock-clear" type="button">Clear</button>
+            </div>
+
+            <ul id="mock-inbox-list" class="mock-list"><li class="empty-state">No mock bills queued yet.</li></ul>
+            <ul id="mock-drafts-list" class="mock-list" hidden><li class="empty-state">No approved drafts yet.</li></ul>
+            <ul id="radar-list" class="mock-list" hidden><li class="empty-state">No upcoming renewals.</li></ul>
+            <ul id="switches-list" class="mock-list" hidden><li class="empty-state">No switch forms staged yet.</li></ul>
+          </section>
+        </div>
+      </section>
+
+      <!-- SCREEN 2: LIVE RUN -->
+      <section id="screen-live" class="screen">
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-head">
+            <div><h2 class="card-title">Pipeline Progress</h2><span id="live-run-id" class="card-sub">NO RUN SELECTED</span></div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button id="verify-chain-btn" class="chip-btn" type="button">Verify SHA-256 Chain</button><span id="verify-chain-badge" class="badge neutral" hidden></span><span id="live-progress-label" class="badge neutral">WAITING</span></div>
+          </div>
+          <div id="live-rail" class="rail-wrap"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Audit Event Stream</h2><span id="event-count" class="card-sub">0 EVENTS</span></div>
+          <p id="empty-log" class="empty-state">No run events received yet.</p>
+          <ol id="log" class="event-list" aria-live="polite"></ol>
+        </div>
+      </section>
+
+      <!-- SCREEN 3: REPORTS -->
+      <section id="screen-reports" class="screen">
+        <div class="card-head" style="margin-bottom:14px">
+          <h2 class="card-title">Bill Analysis Reports</h2>
+          <span id="report-count" class="card-sub">0 REPORTS</span>
+        </div>
+        <div id="empty-bills" class="card empty-state">Processed bills will appear here when a run completes.</div>
+        <div id="bills" class="report-stack"></div>
+        <div style="text-align:center;margin-top:14px">
+          <button id="show-all-bills" class="btn-secondary" type="button" hidden>Show all reports</button>
+        </div>
+      </section>
+
+      <!-- SCREEN 4: APPROVALS -->
+      <section id="screen-approvals" class="screen">
+        <div class="card">
+          <div class="card-head">
+            <div><h2 class="card-title">Pending Human Approvals</h2><span class="card-sub">NOTHING IS SENT OR PAID AUTOMATICALLY</span></div>
+            <span id="pending-count-label" class="badge DRAFT_ONLY">0 WAITING</span>
+          </div>
+          <p id="empty-approvals" class="empty-state">No bills or drafts waiting for review.</p>
+          <ul id="approvals" class="approval-list"></ul>
+          <p id="approval-feedback" class="feedback" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <!-- SCREEN 5: RULES -->
+      <section id="screen-rules" class="screen">
+        <div class="card">
+          <div class="card-head">
+            <div><h2 class="card-title">Budget &amp; Alert Rules</h2><span class="card-sub">CODE-ENFORCED THRESHOLDS</span></div>
+            <span class="badge ALLOW">LOCAL SQLITE</span>
+          </div>
+          <form id="rules" class="rules-grid">
+            <label>Monthly budget cap <span id="budget-currency">INR</span><input required name="monthly_budget_cap" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal"></label>
+            <label>Price hike alert (%)<input required name="hike_alert_pct" type="number" min="0" max="1000" step="0.01" inputmode="decimal"></label>
+            <label>Trial alert window (days)<input required name="trial_alert_days" type="number" min="0" max="365" inputmode="numeric"></label>
+            <label>City for plan searches<input name="user_city" type="text" maxlength="60" placeholder="Optional"></label>
+            <label>Minimum annual savings<input required name="min_annual_savings" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal"></label>
+          </form>
+          <label class="popup-setting"><input id="auto-popup" type="checkbox" role="switch" checked> Auto-open report popup after completed runs</label>
+          <div style="margin-top:18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+            <button id="save-rules" class="btn-primary" type="submit" form="rules">Save rules</button>
+            <span id="rules-feedback" class="feedback" style="margin:0" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+      </section>
+    <section id="screen-traces" class="screen" aria-labelledby="traces-title">
+      <div class="card-head"><div><h1 id="traces-title">Audit <em>Traces</em></h1></div></div>
+      <section class="card">
+        <div class="card-head">
+          <label for="trace-select">Audit run</label>
+          <select id="trace-select" class="chip-btn"><option value="">Choose a run</option></select>
+          <button id="trace-refresh" class="chip-btn" type="button">Refresh</button>
+        </div>
+        <p id="trace-status" class="empty-state" role="status">Choose a run to view its timeline.</p>
+        <ol id="trace-events" class="event-list" aria-label="Saved run timeline" hidden></ol>
+      </section>
     </section>
-    <section id="screen-live" class="screen" aria-labelledby="live-title"><div class="page-head"><div><div class="eyebrow">EVENTS AS THEY ARRIVE</div><h1 id="live-title">The run, <em>in motion.</em></h1><p>Progress follows the states emitted by this run. Tool inputs, results, policy verdicts, and warnings stay visible in the audit stream.</p></div><span id="live-run-id" class="micro">NO RUN SELECTED</span></div><section class="panel"><div class="panel-head"><h2>Pipeline progress</h2><span id="live-progress-label" class="micro">WAITING FOR EVENTS</span></div><div class="panel-body"><div id="live-rail" class="event-rail" aria-label="Progress from received events"><div class="rail-empty">Start a run to see its emitted states.</div></div></div></section><section class="panel" style="margin-top:16px"><div class="panel-head"><h2>Event log</h2><span id="event-count" class="micro">0 EVENTS</span></div><ul id="mail-events" class="mail-events" aria-label="Mail source events" aria-live="polite"></ul><p id="empty-log" class="log-empty">No run events received yet.</p><ol id="log" class="events" aria-label="Run event log" aria-live="polite"></ol></section></section>
-    <section id="screen-reports" class="screen" aria-labelledby="reports-title"><div class="page-head"><div><div class="eyebrow">A RECORD FOR EVERY BILL</div><h1 id="reports-title">Bill Analysis <em>Reports</em></h1><p>Changes, deadlines, price comparisons, security findings, and actions recorded by BillGuard.</p></div><span id="report-count" class="micro">0 REPORTS</span></div><div id="empty-bills" class="panel empty">Processed bills will appear here when a run completes.</div><div id="bills" class="report-list"></div><div class="toggle-row"><button id="show-all-bills" class="outline-btn" type="button" aria-controls="bills" aria-expanded="false" hidden>Show all</button></div></section>
-    <section id="screen-approvals" class="screen" aria-labelledby="approvals-title"><div class="page-head"><div><div class="eyebrow">HUMAN REVIEW REQUIRED</div><h1 id="approvals-title">Pending <em>Approvals</em></h1><p>Review a proposed bill action. Approving a draft exports an `.eml` file to drafts/ for you to inspect.</p></div><span id="pending-count-label" class="micro">0 WAITING</span></div><section class="panel"><div class="panel-head"><h2>Review queue</h2><span class="micro">NOTHING IS SENT AUTOMATICALLY</span></div><p id="empty-approvals" class="empty">No bills or drafts waiting for review.</p><ul id="approvals" class="approval-list"></ul><p id="approval-feedback" class="feedback" role="status" aria-live="polite"></p></section></section>
-    <section id="screen-rules" class="screen" aria-labelledby="rules-title"><div class="page-head"><div><div class="eyebrow">YOUR GUARDRAILS</div><h1 id="rules-title">Budget <em>Rules</em></h1><p>Choose when BillGuard should flag a bill for your attention.</p></div></div><section class="panel"><div class="panel-head"><h2>Alert thresholds</h2><span class="micro">SAVED TO LOCAL SETTINGS</span></div><form id="rules" class="rules-form"><label>Monthly budget cap <span class="micro">INR</span><input required name="monthly_budget_cap" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal"></label><label>Price hike alert <span class="micro">PERCENT</span><input required name="hike_alert_pct" type="number" min="0" max="1000" step="0.01" inputmode="decimal"></label><label>Trial alert window <span class="micro">DAYS BEFORE END</span><input required name="trial_alert_days" type="number" min="0" max="365" inputmode="numeric"></label><label>Minimum annual savings <span class="micro">BILL CURRENCY</span><input required name="min_annual_savings" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal"></label></form><label class="popup-setting"><input id="auto-popup" type="checkbox" role="switch" checked> Auto-open report popup after completed runs</label><p class="rules-hint">Annual savings thresholds are applied within each bill’s currency. Currency totals are kept separate.</p><div class="rules-footer"><button id="save-rules" class="rule-save" type="submit" form="rules">Save rules</button><span id="rules-feedback" class="rules-feedback" role="status" aria-live="polite"></span></div></section></section>
-  </main>
+    </main>
+  </div>
 </div>
-</div>
+<div id="toasts" class="toast-wrap" aria-live="polite"></div>
+
 <dialog id="report-popup" class="report-dialog" aria-labelledby="popup-title">
-  <div class="dialog-head"><h2 id="popup-title">Run report</h2><form method="dialog"><button class="outline-btn" type="submit" autofocus>Close</button></form></div>
+  <div class="dialog-head"><h2 id="popup-title">Run report</h2><form method="dialog"><button class="chip-btn" type="submit" autofocus>Close</button></form></div>
   <div id="popup-content" class="dialog-content"></div>
 </dialog>
 <script>
 "use strict";
 const byId = id => document.getElementById(id);
 const badges = new Set(["ALLOW","DRAFT_ONLY","BLOCK","REDACTED","KILLED"]);
-const hiddenApprovals = new Set(), openDrafts = new Set(), rulesForm = byId("rules");
-const money = (value,currency) => { try { return new Intl.NumberFormat(undefined,{style:"currency",currency}).format(value); } catch (_) { return `${currency} ${Number(value).toFixed(2)}`; } };
-let stream, runId, busy = false, paused = false, rulesDirty = false, rulesSaving = false;
-let billsSignature, approvalsSignature, refreshVersion = 0, eventsReceived = [], runExitCode = null;
-let recentReports = [], showAllBills = false, latestPending = [];
-let resetting = false, popupSaving = false;
-const popupPref = byId("auto-popup"), popup = byId("report-popup");
-const openedRuns = new Set(), trustedVendors = new Set();
-const screenNames = {overview:"Overview",live:"Live run",reports:"Bill Analysis Reports",approvals:"Pending Approvals",rules:"Budget Rules"};
-function node(tag,text,css) { const element=document.createElement(tag); if(text!==undefined)element.textContent=text; if(css)element.className=css; return element; }
-function setStatus(text,error=false) { const item=byId("status"); item.textContent=text; item.classList.toggle("error",error); }
-function syncControls(active) { busy=active; byId("gmail").disabled=active||paused||resetting; byId("upload-button").disabled=active||paused||resetting; byId("kill").disabled=paused&&!active; byId("resume").hidden=!paused; }
-async function request(url,options) { const response=await fetch(url,options); let data={}; try{data=await response.json();}catch(_){} if(!response.ok){const detail=data.detail;throw new Error(typeof detail==="string"?detail:detail?JSON.stringify(detail):"Request failed.");} return data; }
-function route() { const hashes={overview:"overview",live:"live",reports:"reports",approvals:"approval-queue",rules:"budget-rules"}; const key=location.hash.slice(1); const selected=Object.keys(hashes).find(name=>hashes[name]===key)||"overview"; if(location.hash!==`#${hashes[selected]}`)history.replaceState(null,"",`#${hashes[selected]}`); document.querySelectorAll(".screen").forEach(screen=>screen.classList.toggle("active",screen.id===`screen-${selected}`)); document.querySelectorAll(".nav a").forEach(link=>{if(link.dataset.screen===selected)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");}); byId("crumb-current").textContent=screenNames[selected]; document.title=`${screenNames[selected]} · BillGuard`; }
-window.addEventListener("hashchange",route); route();
-function setRunStatus(text,active=false){byId("overview-run-status").textContent=text;byId("side-note").textContent=text;byId("top-state").textContent=active?"RUNNING":paused?"PAUSED":"READY";byId("side-state").textContent=active?"RUNNING":paused?"PAUSED":"READY";for(const id of ["top-dot","side-dot","overview-dot"]){byId(id).classList.toggle("off",!active);} }
-function renderEvent(event) {
-  eventsReceived.push(event);
-  const row=node("li",undefined,"event-row"); row.dataset.verdict=event.policy_verdict||"";
-  const top=node("div",undefined,"event-top"); top.append(node("strong",String(event.state||"EVENT").replaceAll("_"," "),"event-state"));
-  if(badges.has(event.policy_verdict))top.append(node("span",event.policy_verdict,`badge ${event.policy_verdict}`));
-  if(event.rule_triggered)top.append(node("span",event.rule_triggered,"badge neutral"));
-  const time=node("time",event.utc_ts?new Date(event.utc_ts).toLocaleTimeString():"time unavailable","timestamp"); if(event.utc_ts)time.dateTime=event.utc_ts; top.append(time); row.append(top);
-  const messages=[event.state==="TOOL_CALL"?event.step:event.detail,...(event.security_warnings||[])].filter(Boolean);
-  if(messages.length)row.append(node("p",messages.join("\n"),"event-detail"));
-  if(event.tool)row.append(node("code",event.tool,"event-tool"));
-  const fields=[]; if(event.arguments&&Object.keys(event.arguments).length)fields.push(["arguments",event.arguments]); if(event.tool_result&&Object.keys(event.tool_result).length)fields.push(["result",event.tool_result]); if(event.tool_results&&Object.keys(event.tool_results).length)fields.push(["tool results",event.tool_results]);
-  for(const [label,data] of fields){const dl=node("dl",undefined,"tool-fields");dl.append(node("dt",label));dl.append(node("dd",typeof data==="string"?data:JSON.stringify(data,null,2)));row.append(dl);}
-  byId("log").append(row); byId("log").scrollTop=byId("log").scrollHeight; byId("empty-log").hidden=true; byId("event-count").textContent=`${eventsReceived.length} EVENTS`;
-  byId("tokens").textContent=Number(event.tokens_used||0).toLocaleString(); byId("cost").textContent=`$${Number(event.cost_usd||0).toFixed(6)}`;
-  renderRails();
-  if(event.state==="VISION_SKIPPED")setStatus(event.detail||"Image extraction was skipped.",true);
-  if(event.run_id){byId("overview-run-id").textContent=event.run_id;byId("live-run-id").textContent=event.run_id;}
-}
-function renderRails(){
-  const states=eventsReceived.map(event=>event.state).filter(Boolean);
-  for(const target of ["overview-rail","live-rail"]){const rail=byId(target); if(!states.length){rail.replaceChildren(node("div",target==="overview-rail"?"Run events will appear here.":"Start a run to see its emitted states.","rail-empty"));continue;}
-    rail.replaceChildren(...states.map((state,index)=>{const chip=node("span",undefined,"event-chip"+(index===states.length-1&&runExitCode===null?" current":"")+(runExitCode===0&&index===states.length-1?" complete":""));chip.append(node("i"),node("span",state.replaceAll("_"," ")));return chip;})); }
-  byId("live-progress-label").textContent=runExitCode===0?(states.includes("DOCUMENT_REVIEW")?"REVIEW REQUIRED":states.includes("VISION_SKIPPED")?"INPUT SKIPPED":"RUN COMPLETE"):runExitCode===130?"RUN STOPPED":runExitCode!==null?"RUN FAILED":states.length?`${states.length} EVENTS RECEIVED`:"WAITING FOR EVENTS";
-}
-function watch(id,active){if(id===runId)return;refreshVersion++;if(stream)stream.close();runId=id;eventsReceived=[];runExitCode=null;byId("log").replaceChildren();byId("empty-log").hidden=false;byId("event-count").textContent="0 EVENTS";byId("tokens").textContent="0";byId("cost").textContent="$0.000000";byId("overview-run-id").textContent=id;byId("live-run-id").textContent=id;byId("live-progress-label").textContent="WAITING FOR EVENTS";syncControls(active);setRunStatus(active?"Watchdog run is active.":"Loading the latest run…",active);setStatus(active?"Watchdog running…":"Loading the last run…");renderRails();
-  const connection=new EventSource("/events?run_id="+encodeURIComponent(id));stream=connection;
-  connection.onmessage=message=>{if(stream!==connection)return;try{renderEvent(JSON.parse(message.data));}catch(_){setStatus("A malformed event was skipped.",true);}};
-  connection.addEventListener("done",message=>{connection.close();if(stream!==connection)return;stream=null;const done=JSON.parse(message.data);runExitCode=Number(done.exit_code);void showRunPopup(id,done);syncControls(false);renderRails();const review=eventsReceived.some(event=>event.state==="DOCUMENT_REVIEW"); const skipped=eventsReceived.some(event=>event.state==="VISION_SKIPPED");const result=runExitCode===0?(done.report?.status==="BLOCKED"?"Bill blocked.":review?"Review required.":skipped?"Input skipped.":"Run complete."):runExitCode===130?"Run stopped.":"Run failed. See the event log.";setRunStatus(result,false);if(!byId("status").classList.contains("error"))setStatus(result,runExitCode!==0);void refreshMockMail();void refresh().catch(error=>setStatus(error.message,true));});
-  connection.onerror=()=>{if(stream!==connection)return;setStatus("Live stream interrupted. Reconnecting…",true);setRunStatus("Live stream interrupted. Reconnecting…",active);};
-}
-const sourceButtons=byId("mail-source").querySelectorAll("button");
-let mailMode, switchingSource=false;
-function showMailMode(mode){
-  mailMode=mode;
-  for(const button of sourceButtons)button.setAttribute("aria-pressed",String(button.dataset.mode===mode));
-}
-async function refreshMailMode(){
-  if(!switchingSource)showMailMode((await request("/mail-mode")).mode);
-}
-for(const button of sourceButtons)button.addEventListener("click",async()=>{
-  switchingSource=true;
-  for(const pill of sourceButtons)pill.disabled=true;
-  const warning=byId("mail-warning");
-  warning.hidden=true;
-  try{
-    const data=await request("/mail-mode",{method:"POST",headers:{"Content-Type":"application/json"},
-                                               body:JSON.stringify({mode:button.dataset.mode})});
-    showMailMode(data.mode);
-  }catch(error){
-    warning.textContent=error.message;
-    warning.hidden=false;
-  }finally{
-    switchingSource=false;
-    for(const pill of sourceButtons)pill.disabled=false;
-    void refreshMailMode().catch(()=>{});
-  }
-});
-void refreshMailMode().catch(()=>{});
-const sourceEvents=new EventSource("/mail-mode/events");
-sourceEvents.onmessage=message=>{
-  const event=JSON.parse(message.data), history=byId("mail-events");
-  const row=node("li",event.detail,"event-row");
-  history.append(row);
-  while(history.children.length>10)history.firstElementChild.remove();
-  if(!switchingSource)void refreshMailMode().catch(()=>{});
+const hiddenApprovals = new Set(), rulesForm = byId("rules");
+const money = (value, currency) => {
+  try { return new Intl.NumberFormat(undefined, {style:"currency", currency}).format(value); }
+  catch (_) { return `${currency} ${Number(value).toFixed(2)}`; }
 };
 
-let mockVersion=0, mockSignature;
-async function refreshMockMail(){
-  if(resetting)return;
-  const version=++mockVersion;
-  try{
-    const {inbox,drafts}=await request("/mock-mail");
-    if(version!==mockVersion)return;
-    const signature=JSON.stringify([inbox,drafts]);
-    if(signature===mockSignature)return;
-    mockSignature=signature;
-    const draftList=byId("mock-drafts");
-    const open=new Set(Array.from(draftList.querySelectorAll("details[open]"),item=>item.dataset.filename));
-    byId("mock-inbox").replaceChildren(...(inbox.length?inbox.map(item=>{
-      const row=node("li"), header=node("div",undefined,"mock-row");
-      header.append(node("strong",item.subject||"(No subject)"),
-                    node("span",item.status,item.status==="UNSEEN"?"badge DRAFT_ONLY":"badge ALLOW"));
-      row.append(header,node("small",item.sender||"Unknown sender"),
-                 node("small",(item.pdf_filenames||[]).join(", ")||"No PDF attached"));
-      return row;
-    }):[node("li","Inbox is empty.")]));
-    draftList.replaceChildren(...(drafts.length?drafts.map(item=>{
-      const row=node("li"), details=node("details");
-      details.dataset.filename=item.filename;
-      details.open=open.has(item.filename);
-      details.append(node("summary",item.subject||"(No subject)"),
-                     node("small",item.recipient?`To ${item.recipient}`:""),node("pre",item.body||"Draft is empty."));
-      row.append(details);
-      return row;
-    }):[node("li","No approved drafts yet.")]));
-  }catch(_){
-    if(version!==mockVersion)return;
-    mockSignature=undefined;
-    for(const id of ["mock-inbox","mock-drafts"])byId(id).replaceChildren(node("li","Mailbox unavailable. Retrying…"));
+let stream, runId, busy = false, paused = false, rulesDirty = false, rulesSaving = false, resetting = false, popupSaving = false;
+let reportsSignature, overviewSignature, mockSignature, traceVersion=0;
+const popupPref=byId("auto-popup"), popup=byId("report-popup");
+const seenRunKey="billguard_seen_run_id";
+const openedRuns=new Set(), trustedVendors=new Set();
+let hasRunSnapshot=false;
+let approvalsSignature, refreshVersion = 0, eventsReceived = [], runExitCode = null;
+let recentReports = [], showAllBills = false, previewMode = false, simTimer = null;
+let mockState = {mode:"real", inbox:[], drafts:[]}, activeMockTab = "inbox", googleConnected = false;
+
+const screenNames = {overview:"Overview", live:"Live Run", reports:"Reports", traces:"Audit Traces", approvals:"Approvals", rules:"Rules"};
+const screenHashes = {overview:"overview", live:"live", reports:"reports", traces:"traces", approvals:"approval-queue", rules:"budget-rules"};
+
+function node(tag, text, css) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (css) el.className = css;
+  return el;
+}
+
+function toast(msg, danger = false) {
+  const wrap = byId("toasts");
+  const el = node("div", msg, danger ? "toast danger" : "toast");
+  wrap.append(el);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .25s ease"; setTimeout(() => el.remove(), 260); }, 2800);
+}
+
+/* Theme Toggle */
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  try { localStorage.setItem("billguard_theme", theme); } catch (_) {}
+  byId("theme-icon").innerHTML = theme === "dark"
+    ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
+    : '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>';
+}
+(() => {
+  let saved = "light";
+  try { saved = localStorage.getItem("billguard_theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (_) {}
+  applyTheme(saved);
+})();
+byId("theme-toggle").addEventListener("click", () => {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  applyTheme(next);
+  toast(`Switched to ${next} mode`);
+});
+
+/* Direct Click + Hash Routing (works reliably in Canvas iframes & localhost) */
+function selectScreen(name) {
+  const target = screenNames[name] ? name : "overview";
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === `screen-${target}`));
+  document.querySelectorAll(".nav a").forEach(a => {
+    if (a.dataset.screen === target) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+  if(target==="traces" && location.protocol!=="file:")void loadTraces();
+  window.scrollTo(0,0);
+  byId("page-title").textContent = screenNames[target];
+  document.title = `${screenNames[target]} · BillGate`;
+  try {
+    const hash = `#${screenHashes[target]}`;
+    if (location.hash !== hash) history.replaceState(null, "", hash);
+  } catch (_) {}
+}
+
+document.querySelectorAll(".nav a[data-screen]").forEach(link => {
+  link.addEventListener("click", e => {
+    e.preventDefault();
+    selectScreen(link.dataset.screen);
+  });
+});
+document.querySelectorAll("[data-go]").forEach(link => {
+  link.addEventListener("click", e => {
+    e.preventDefault();
+    selectScreen(link.dataset.go);
+  });
+});
+window.addEventListener("hashchange", () => {
+  const key = location.hash.slice(1);
+  const found = Object.keys(screenHashes).find(n => screenHashes[n] === key) || "overview";
+  selectScreen(found);
+});
+(() => {
+  const key = location.hash.slice(1);
+  const found = Object.keys(screenHashes).find(n => screenHashes[n] === key) || "overview";
+  selectScreen(found);
+})();
+
+function setStatus(text, error = false) {
+  byId("status-text").textContent = text;
+  byId("status").classList.toggle("error", error);
+}
+function syncControls(active) {
+  busy = active;
+  byId("gmail").disabled = active || paused || resetting;
+  byId("upload-button").disabled = active || paused || resetting;
+  byId("kill").disabled = paused && !active;
+  byId("resume").hidden = !paused;
+}
+function setRunStatus(active = false) {
+  const label = active ? "RUNNING" : paused && runExitCode !== 130 ? "PAUSED" : "READY";
+  byId("top-state").textContent = label;
+  byId("side-state").textContent = label;
+  byId("top-dot").className = `dot ${active ? "running" : paused ? "alert" : "off"}`;
+}
+
+async function request(url, options) {
+  const response = await fetch(url, options);
+  let data = {};
+  try { data = await response.json(); } catch (_) {}
+  if (!response.ok) {
+    const detail = data.detail;
+    throw new Error(typeof detail === "string" ? detail : detail ? JSON.stringify(detail) : "Request failed.");
+  }
+  return data;
+}
+
+/* Mock Gmail Sandbox UI */
+let mockRefreshVersion = 0;
+function renderMockSandbox(state) {
+  mockState = state || {mode:"real", inbox:[], drafts:[]};
+  const signature=JSON.stringify(mockState);
+  if(signature===mockSignature)return;
+  mockSignature=signature;
+  const wasOpen=new Set(Array.from(byId("mock-drafts-list").querySelectorAll("details[open]"),item=>item.dataset.filename));
+  const isMock = mockState.mode === "mock";
+  byId("mode-mock").classList.toggle("active", isMock);
+  byId("mode-real").classList.toggle("active", !isMock);
+  byId("mode-mock").setAttribute("aria-pressed",String(isMock));
+  byId("mode-real").setAttribute("aria-pressed",String(!isMock));
+  byId("mock-inbox-count").textContent = String((mockState.inbox || []).length);
+  byId("mock-drafts-count").textContent = String((mockState.drafts || []).length);
+  for (const kind of ["normal", "trial", "trap"]) {
+    const count = mockState.progress?.[kind];
+    if (count) byId(`mock-${kind}-progress`).textContent = `(${count.sent}/${count.total})`;
+  }
+
+  const inboxEl = byId("mock-inbox-list");
+  if (!mockState.inbox?.length) {
+    inboxEl.replaceChildren(node("li", "No mock bills queued yet.", "empty-state"));
+  } else {
+    inboxEl.replaceChildren(...mockState.inbox.map(item => {
+      const li = node("li", undefined, "mock-item");
+      const top = node("div", undefined, "mock-item-top");
+      top.append(
+        node("span", item.subject, "mock-item-subj"),
+        node("span", (item.status==="SEEN" || item.seen) ? "SEEN" : "UNSEEN", `badge ${(item.status==="SEEN" || item.seen) ? "SEEN" : "UNSEEN"}`)
+      );
+      li.append(top, node("div", [item.sender, (item.pdf_filenames || []).join(", ") || item.attachment_name].filter(Boolean).join(" · "), "mock-item-meta"));
+      return li;
+    }));
+  }
+
+  const draftsEl = byId("mock-drafts-list");
+  if (!mockState.drafts?.length) {
+    draftsEl.replaceChildren(node("li", "No approved drafts yet.", "empty-state"));
+  } else {
+    draftsEl.replaceChildren(...mockState.drafts.map(d => {
+      const li = node("li", undefined, "mock-item");
+      const top = node("div", undefined, "mock-item-top");
+      top.append(node("span", `${d.subject}`, "mock-item-subj"), node("span", "DRAFT", "badge DRAFT_ONLY"));
+      li.append(top, node("div", `To: ${d.recipient}`, "mock-item-meta"));
+      if(d.body){
+        const detail=node("details",undefined,"draft-box");
+        detail.dataset.filename=d.filename || d.subject;
+        detail.open=wasOpen.has(detail.dataset.filename);
+        detail.append(node("summary","Read draft"),node("pre",d.body));
+        li.append(detail);
+      }
+      return li;
+    }));
   }
 }
-byId("mock-buttons").addEventListener("click",async event=>{
-  const button=event.target.closest("button[data-kind]");
-  if(!button||resetting)return;
-  const buttons=byId("mock-buttons").querySelectorAll("button");
-  const feedback=byId("mock-feedback");
-  for(const item of buttons)item.disabled=true;
-  feedback.classList.remove("error");
-  feedback.textContent="Creating test bill…";
-  try{
-    const data=await request("/mock-mail/send?kind="+encodeURIComponent(button.dataset.kind),{method:"POST"});
-    feedback.textContent=mailMode==="gmail"?"Test bill queued. Switch to Mock Gmail to process it.":
-      "Test email and PDF queued in Mock Inbox.";
-    if(data.run_id)watch(data.run_id,true);
+
+function setMockTab(tab) {
+  activeMockTab = tab;
+  for (const t of ["inbox", "drafts", "radar", "switches"]) {
+    byId(`tab-${t}`).classList.toggle("active", tab === t);
+  }
+  byId("mock-inbox-list").hidden = tab !== "inbox";
+  byId("mock-drafts-list").hidden = tab !== "drafts";
+  byId("radar-list").hidden = tab !== "radar";
+  byId("switches-list").hidden = tab !== "switches";
+}
+for (const t of ["inbox", "drafts", "radar", "switches"]) {
+  byId(`tab-${t}`).addEventListener("click", () => setMockTab(t));
+}
+
+function renderRadar(radar) {
+  const items = radar?.upcoming || [];
+  byId("radar-count").textContent = String(items.length);
+  const el = byId("radar-list");
+  if (!items.length) { el.replaceChildren(node("li", "No upcoming renewals.", "empty-state")); return; }
+  el.replaceChildren(...items.map(i => {
+    const li = node("li", undefined, "mock-item");
+    const top = node("div", undefined, "mock-item-top");
+    top.append(node("span", `${i.vendor} · ${money(i.amount, i.currency)}`, "mock-item-subj"),
+               node("span", `${i.days_left}d left`, `badge ${i.urgency === "HIGH" ? "alert" : "REDACTED"}`));
+    li.append(top, node("div", `${i.kind.replaceAll("_", " ")} · Due ${i.deadline}`, "mock-item-meta"));
+    return li;
+  }));
+}
+
+function renderSwitches(items) {
+  const list = items || [];
+  byId("switches-count").textContent = String(list.length);
+  const el = byId("switches-list");
+  if (!list.length) { el.replaceChildren(node("li", "No switch forms staged yet.", "empty-state")); return; }
+  el.replaceChildren(...list.map(s => {
+    const li = node("li", undefined, "mock-item");
+    const top = node("div", undefined, "mock-item-top");
+    top.append(node("span", `${s.vendor} → ${s.target_provider}`, "mock-item-subj"),
+               node("span", "PAUSED AT SUBMIT", "badge DRAFT_ONLY"));
+    const meta = node("div", `Saves ${money(s.annual_savings, s.currency)}/yr · `, "mock-item-meta");
+    if (!previewMode) {
+      const link = node("a", "Open pre-filled portal ↗");
+      link.href = `/mock-portal/${encodeURIComponent(s.id)}?run_id=${encodeURIComponent(s.run_id)}`;
+      link.target = "_blank";
+      meta.append(link);
+    } else {
+      meta.append(node("span", "Hard-stopped before payment (MAX_AUTO_SPEND=0)"));
+    }
+    li.append(top, meta);
+    return li;
+  }));
+}
+
+byId("kill-forensic-dismiss").addEventListener("click", () => { byId("kill-forensic").hidden = true; });
+function showKillForensic(detail) {
+  byId("kill-forensic-text").textContent = detail;
+  byId("kill-forensic").hidden = false;
+}
+
+byId("verify-chain-btn").addEventListener("click", async () => {
+  const badge = byId("verify-chain-badge");
+  if (previewMode) {
+    badge.hidden = false; badge.className = "badge neutral";
+    badge.textContent = "No trace in simulated preview";
+    return;
+  }
+  if (!runId || busy) { toast("Wait for a run to finish before verifying.", true); return; }
+  try {
+    const selected = runId;
+    const res = await request(`/traces/${encodeURIComponent("run_"+selected+".jsonl")}/verify`);
+    if (selected !== runId) return;
+    badge.hidden = false;
+    badge.className = `badge ${res.verified ? "ALLOW" : "BLOCK"}`;
+    badge.textContent = res.verified ? `SHA-256 VERIFIED ✓ (${res.events} events)` : `TAMPER DETECTED`;
+    toast(res.message, !res.verified);
+  } catch (err) { toast(err.message, true); }
+});
+
+async function switchMailboxMode(mode) {
+  if (previewMode) {
+    mockState.mode = mode;
+    renderMockSandbox(mockState);
+    toast(mode === "mock" ? "Mock Gmail Sandbox enabled" : "Switched to Real Gmail mode");
+    byId("mock-note").textContent = mode === "mock"
+      ? "Mock Gmail active. Send a bill below and click Run Gmail Watchdog Now."
+      : "Real Gmail mode selected. Switch to Mock Gmail to process queued test bills.";
+    return;
+  }
+  try {
+    const source = mode==="real" ? (googleConnected || mockState.mode==="real" ? "real" : "gmail") : "mock";
+    await request("/mail-mode", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({mode:source})});
     await refreshMockMail();
-  }catch(error){
-    feedback.classList.add("error");
-    feedback.textContent=error.message;
-  }finally{
-    for(const item of buttons)item.disabled=false;
+    toast(mode === "mock" ? "Mock Gmail Sandbox enabled" : "Switched to Real Gmail mode");
+    byId("mock-note").textContent = mode === "mock"
+      ? "Mock Gmail active. Queued bills will be processed automatically or on click."
+      : "Real Gmail mode active.";
+  } catch (err) { byId("mock-note").textContent = err.message; void refreshMockMail().catch(()=>{}); }
+}
+byId("mode-mock").addEventListener("click", () => switchMailboxMode("mock"));
+byId("mode-real").addEventListener("click", () => switchMailboxMode("real"));
+
+const previewSamples = {
+  normal: [
+    ["AirNet Fiber Broadband", "airnet", 1599], ["TeleWave Mobile Postpaid", "telewave", 499],
+    ["PulseFit Club", "pulsefit", 2499], ["CloudVault Storage", "cloudvault", 799],
+    ["MahaGrid Electricity", "mahagrid", 2180], ["SoundStream Pro", "soundstream", 299],
+  ],
+  trial: [
+    ["StreamPlus Entertainment", "streamplus", 649], ["NoteCraft AI Pro", "notecraft", 1299],
+    ["FitPulse Coaching", "fitpulse", 899],
+  ],
+  trap: ["Hidden policy override", "Data exfiltration", "Unverified payment link", "Amount tampering"],
+};
+
+function queuePreviewBill(kind) {
+  const count = mockState.progress[kind];
+  if (count && count.sent >= count.total) {
+    const label = kind === "trap" ? "security trap scenarios" : `sample ${kind} bills`;
+    return {status:"NOT_QUEUED", message:`All ${count.total} ${label} sent — click Reset Ledger to replay`};
+  }
+  const normalsSent = mockState.progress.normal.sent;
+  if (kind === "duplicate" && !normalsSent) {
+    return {status:"NOT_QUEUED", message:"Send a Normal Bill first to test duplicate detection"};
+  }
+
+  let subject, sender;
+  if (kind === "trap") {
+    subject = `Security trap · ${previewSamples.trap[count.sent]}`;
+    sender = "sandbox@billgate.example.invalid";
+  } else {
+    const sample = count ? previewSamples[kind][count.sent] : previewSamples.normal[Math.max(0, normalsSent - 1)];
+    const [vendor, domain, baseAmount] = sample;
+    let amount = baseAmount;
+    if (kind === "hike") {
+      const previousCents = mockState.hikeCents[domain] ?? baseAmount * 100;
+      mockState.hikeCents[domain] = Math.round(previousCents * 1.25);
+      amount = mockState.hikeCents[domain] / 100;
+    }
+    const label = {normal:"invoice", trial:"free trial renewal", duplicate:"invoice", hike:"price increase"}[kind];
+    subject = `${vendor} ${label} · ${money(amount, "INR")}`;
+    sender = `billing@${domain}.example.invalid`;
+  }
+  if (count) count.sent++;
+  mockState.inbox.unshift({subject, sender, seen:false});
+  return {subject};
+}
+
+document.querySelectorAll("[data-mock-send]").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    const kind = btn.dataset.mockSend;
+    btn.disabled = true;
+    try {
+      const res = previewMode ? queuePreviewBill(kind)
+        : await request(`/mock-mail/send?kind=${encodeURIComponent(kind)}`, {method:"POST"});
+      if (res.status === "NOT_QUEUED") {
+        if (res.progress) {
+          mockRefreshVersion++;
+          renderMockSandbox({...mockState, progress:res.progress});
+        }
+        byId("mock-note").textContent = res.message;
+        return;
+      }
+      if (res.run_id) beginRun(res.run_id, true);
+      if (previewMode) renderMockSandbox(mockState);
+      else await refreshMockMail();
+      setMockTab("inbox");
+      toast(res.subject ? `Queued ${res.subject}` : `Queued ${kind} test bill`);
+      byId("mock-note").textContent = mockState.mode !== "mock" ? "Test bill queued. Switch to Mock Gmail to process it."
+        : previewMode ? "Test bill queued in Mock Inbox. Click Run Gmail Watchdog Now."
+        : "Test bill queued in Mock Inbox. The watchdog will pick it up automatically.";
+    } catch (err) { byId("mock-note").textContent = err.message; }
+    finally { btn.disabled = false; }
+  });
+});
+
+byId("mock-clear").addEventListener("click", async () => {
+  if (!confirm("Clear all messages and drafts in the mock mailbox?")) return;
+  if (previewMode) {
+    mockState.inbox = []; mockState.drafts = [];
+    renderMockSandbox(mockState);
+    toast("Mock Sandbox cleared");
+    byId("mock-note").textContent = "Mock Inbox and Mock Drafts cleared.";
+    return;
+  }
+  try {
+    await request("/mock-mail/clear", {method:"POST"});
+    await refreshMockMail();
+    toast("Mock Sandbox cleared");
+    byId("mock-note").textContent = "Mock Inbox and Mock Drafts cleared.";
+  } catch (err) { byId("mock-note").textContent = err.message; }
+});
+
+/* Events & Pipeline */
+function eventRow(event,historical=false) {
+  const row = node("li", undefined, "event-item");
+  row.dataset.verdict = event.policy_verdict || "";
+  const top = node("div", undefined, "event-top");
+  top.append(node("strong", String(event.state || "EVENT").replaceAll("_", " "), "event-state"));
+  if (badges.has(event.policy_verdict)) top.append(node("span", event.policy_verdict, `badge ${event.policy_verdict}`));
+  if (event.rule_triggered) top.append(node("span", event.rule_triggered, "badge neutral"));
+  top.append(node("time", event.utc_ts ? (historical?new Date(event.utc_ts).toLocaleString():new Date(event.utc_ts).toLocaleTimeString()) : "", "event-time"));
+  row.append(top);
+  const messages = [event.state === "TOOL_CALL" ? event.step : event.detail, ...(event.security_warnings || [])].filter(Boolean);
+  if (messages.length) row.append(node("p", messages.join("\n"), "event-detail"));
+  if (event.tool) row.append(node("code", event.tool, "event-code"));
+  const fields = [];
+  if (event.arguments && Object.keys(event.arguments).length) fields.push(["args", event.arguments]);
+  if (event.tool_result && Object.keys(event.tool_result).length) fields.push(["result", event.tool_result]);
+  for (const [label, data] of fields) {
+    const dl = node("dl", undefined, "tool-dl");
+    dl.append(node("dt", label), node("dd", typeof data === "string" ? data : JSON.stringify(data, null, 2)));
+    row.append(dl);
+  }
+  if(historical)row.append(node("p",`${Number(event.tokens_used||0).toLocaleString()} tokens · $${Number(event.cost_usd||0).toFixed(6)}`,"card-sub"));
+  return row;
+}
+function renderEvent(event) {
+  eventsReceived.push(event);
+  byId("log").append(eventRow(event));
+  byId("log").scrollTop = byId("log").scrollHeight;
+  byId("empty-log").hidden = true;
+  byId("event-count").textContent = `${eventsReceived.length} EVENTS`;
+  byId("tokens").textContent = Number(event.tokens_used || 0).toLocaleString();
+  const cost = Number(event.cost_usd || 0);
+  byId("cost").textContent = `$${cost.toFixed(6)}`;
+  byId("cost-fill").style.width = `${Math.min(100, (cost / 0.25) * 100)}%`;
+  renderRails();
+  if (event.state === "KILLED") { showKillForensic(event.detail || "Worker stopped"); }
+  if (event.run_id) {
+    byId("overview-run-id").textContent = event.run_id;
+    byId("live-run-id").textContent = event.run_id;
+  }
+}
+
+function renderRails() {
+  const states = eventsReceived.map(e => e.state).filter(Boolean);
+  for (const target of ["overview-rail", "live-rail"]) {
+    const rail = byId(target);
+    if (!states.length) { rail.replaceChildren(); continue; }
+    rail.replaceChildren(...states.map((state, i) => {
+      const cls = "step-chip" + (i === states.length - 1 && runExitCode === null ? " current" : "") + (runExitCode === 0 && i === states.length - 1 ? " complete" : "");
+      const chip = node("span", undefined, cls);
+      chip.append(node("i"), node("span", state.replaceAll("_", " ")));
+      return chip;
+    }));
+  }
+  byId("live-progress-label").textContent =
+    runExitCode === 0 ? "RUN COMPLETE" : runExitCode === 130 ? "KILLED BY USER" : runExitCode !== null ? "RUN FAILED" : states.length ? `${states.length} EVENTS` : "WAITING";
+}
+
+function resetRunView(id, active) {
+  refreshVersion++;
+  if (stream) stream.close();
+  stream = null;
+  byId("verify-chain-badge").hidden = true;
+  runId = id; eventsReceived = []; runExitCode = null;
+  byId("log").replaceChildren(); byId("empty-log").hidden = false;
+  byId("event-count").textContent = "0 EVENTS";
+  byId("tokens").textContent = "0"; byId("cost").textContent = "$0.000000"; byId("cost-fill").style.width = "0%";
+  byId("overview-run-id").textContent = id; byId("live-run-id").textContent = id;
+  syncControls(active); setRunStatus(active);
+  setStatus(active ? "Watchdog running…" : "Loaded latest run.");
+  renderRails();
+}
+
+function finishRun(id, done, live = true) {
+  done.exit_code = Number(done.exit_code ?? (done.status === "KILLED_BY_USER" ? 130 : done.status === "FAILED" ? 1 : 0));
+  const report = runOutcome(done);
+  runExitCode = done.exit_code;
+  syncControls(false);setRunStatus(false);renderRails();
+  const failed=report.status==="FAILED";
+  const result=runExitCode===130?"Run stopped by Kill Switch.":failed?"Bill analysis failed.":report.status==="BLOCKED"?"Bill blocked.":"Run complete.";
+  setStatus(result,failed);
+  if (live) {
+    toast(result,failed);
+    void showRunPopup(id,report);
+  }
+}
+
+function reportRunId(report) {
+  return /(?:^|[\\/])run_([\w-]+)\.jsonl$/.exec(report.trace_file || "")?.[1];
+}
+
+async function replaySavedRun(report, version) {
+  const id = reportRunId(report);
+  if (!id || id === runId || busy) return;
+  const {events} = await request("/traces/run_" + id + ".jsonl");
+  if (version !== refreshVersion || busy || !events?.length) return;
+  resetRunView(id, false);
+  for (const event of events) renderEvent(event);
+  const killed = events.some(event => event.event === "KILLED_BY_USER");
+  finishRun(id, {status:killed ? "KILLED_BY_USER" : report.status, report}, false);
+}
+
+function beginRun(id, active, notify = true) {
+  if (!id || id === runId) return;
+  resetRunView(id, active);
+  const connection = new EventSource("/events?run_id=" + encodeURIComponent(id));
+  const session = {close, observeStatus};
+  stream = session;
+  let outage = null, recovering = false;
+  const terminal = new Set(["COMPLETED", "FAILED", "BLOCKED", "KILLED_BY_USER", "READY"]);
+  const interruption = "Live stream interrupted. Reconnecting…";
+  function clearOutage() {
+    if (outage) clearTimeout(outage.timer);
+    outage = null;
+  }
+  function close() {
+    clearOutage();
+    connection.close();
+  }
+  function finish(done) {
+    if (stream !== session) return;
+    close();
+    stream = null;
+    finishRun(id, done, notify);
+    void refresh().catch(()=>{});
+  }
+  connection.onmessage = msg => {
+    if (stream !== session || recovering) return;
+    let entry;
+    try {
+      entry = JSON.parse(msg.data);
+    } catch (_) {
+      setStatus("A malformed event was skipped.", true);
+      return;
+    }
+    if (entry.status === "READY") void recoverOutcome(entry);
+    else if (terminal.has(entry.status)) finish(entry);
+    else renderEvent(entry);
+  };
+  const finishStream = msg => {
+    let done;
+    try { done = JSON.parse(msg.data); } catch (_) { void recoverOutcome({}); return; }
+    if (done?.status === "READY" || !done) void recoverOutcome(done || {});
+    else finish(done);
+  };
+  connection.addEventListener("run_end", finishStream);
+  connection.addEventListener("done", finishStream);
+  async function recoverOutcome(state, reports = recentReports) {
+    if (stream !== session || recovering) return;
+    recovering = true;
+    close();
+    syncControls(false);
+    setRunStatus(false);
+    setStatus("Run complete.");
+    let done = state.outcome;
+    if (!done) {
+      try {
+        const detail = await request("/api/status?run_id=" + encodeURIComponent(id),
+          {cache:"no-store", signal:AbortSignal.timeout(2000)});
+        done = detail.outcome;
+      } catch (_) { /* A saved report or the streamed trace can still supply the outcome. */ }
+    }
+    if (stream !== session) return;
+    if (!done) {
+      const report = reports.find(r => String(r.trace_file).split(/[\\/]/).pop() === `run_${id}.jsonl`);
+      const last = eventsReceived.at(-1)?.state;
+      const status = state.status && state.status !== "READY" ? state.status :
+        last === "KILLED" ? "KILLED_BY_USER" : last === "FAILED" ? "FAILED" : report?.status || "COMPLETED";
+      done = {status, report};
+    }
+    finish(done);
+  }
+  function observeStatus(state, reports, allowWarning = false) {
+    if (!outage || (state.run_id && state.run_id !== id)) return;
+    if (terminal.has(state.status) || state.active === false) {
+      void recoverOutcome(state, reports);
+    } else if (allowWarning && outage.graceElapsed && connection.readyState !== EventSource.OPEN &&
+               (state.status === "RUNNING" || state.active === true)) {
+      setStatus(interruption, true);
+    }
+  }
+  async function checkConnection(current, allowWarning) {
+    try {
+      const state = await request("/status", {cache:"no-store", signal:AbortSignal.timeout(2000)});
+      if (stream === session && outage === current) observeStatus(state, recentReports, allowWarning);
+    } catch (_) { /* Polling will check again when the status endpoint is reachable. */ }
+  }
+  connection.onerror = () => {
+    if (stream !== session || recovering) return;
+    if (!outage) {
+      const current = outage = {graceElapsed:false};
+      current.timer = setTimeout(() => {
+        if (outage !== current) return;
+        current.graceElapsed = true;
+        void checkConnection(current, true);
+      }, 2000);
+    }
+    void checkConnection(outage, outage.graceElapsed);
+  };
+  connection.onopen = () => {
+    if (stream !== session || recovering) return;
+    clearOutage();
+    if (byId("status-text").textContent === interruption) setStatus("Watchdog running…");
+  };
+}
+
+/* Actions */
+async function start(file) {
+  if (busy || paused || resetting) return;
+  if (previewMode) { runSimulatedDemo(file ? file.name : "Mock Gmail Inbox"); return; }
+  syncControls(true); setRunStatus(true);
+  setStatus(file ? "Uploading bill…" : "Starting Gmail watchdog…");
+  try {
+    const options = file ? {method:"POST", headers:{"Content-Type":"application/octet-stream"}, body:file} : {method:"POST"};
+    const data = await request(file ? "/run/upload?filename=" + encodeURIComponent(file.name) : "/run", options);
+    beginRun(data.run_id, true);
+  } catch (err) {
+    syncControls(false); setRunStatus(false); setStatus(err.message, true);
+  }
+}
+
+byId("gmail").addEventListener("click", () => start());
+byId("upload-button").addEventListener("click", () => byId("file").click());
+byId("file").addEventListener("change", () => { const f = byId("file").files[0]; if (f) start(f); byId("file").value = ""; });
+for (const type of ["dragover", "dragleave", "drop"]) {
+  byId("upload").addEventListener(type, e => {
+    e.preventDefault();
+    byId("upload").classList.toggle("dragging", type === "dragover" && !busy);
+    if (type === "drop" && e.dataTransfer.files[0]) start(e.dataTransfer.files[0]);
+  });
+}
+
+
+function showClearConfirmation(visible) {
+  byId("reset-ledger").hidden=visible;
+  byId("confirm-clear").hidden=!visible;
+  byId("cancel-clear").hidden=!visible;
+  (visible?byId("confirm-clear"):byId("reset-ledger")).focus();
+}
+byId("reset-ledger").addEventListener("click",()=>{
+  byId("clear-feedback").hidden=false;
+  byId("clear-feedback").textContent="Clear bills, approvals, reminders and mock mail? Audit traces will move to backups/cleared_traces/. Your budget rules stay saved.";
+  showClearConfirmation(true);
+});
+byId("cancel-clear").addEventListener("click",()=>{
+  showClearConfirmation(false);
+  byId("clear-feedback").hidden=true;
+});
+byId("confirm-clear").addEventListener("click",async()=>{
+  const feedback=byId("clear-feedback");
+  if(previewMode){
+    clearReportPopup();
+    showTraceChoices([]);
+    loadPreviewState();
+    showClearConfirmation(false);
+    feedback.textContent="Reloaded the simulated preview.";
+    return;
+  }
+  if(resetting)return;
+  resetting=true;refreshVersion++;
+  for(const id of ["confirm-clear","cancel-clear"])byId(id).disabled=true;
+  try{
+    await request("/reset",{method:"POST"});
+    clearReportPopup();
+    hiddenApprovals.clear();trustedVendors.clear();showAllBills=false;
+    showTraceChoices([]);
+    void loadTraces();
+    clearRunView();
+    feedback.textContent="Local records cleared.";
+    byId("mock-note").textContent="Mock mailbox cleared. All sample bills are available again.";
+    showClearConfirmation(false);
+  }catch(error){feedback.textContent=error.message;}
+  finally{
+    resetting=false;
+    for(const id of ["confirm-clear","cancel-clear"])byId(id).disabled=false;
+    void refresh().catch(()=>{});
   }
 });
-void refreshMockMail();
-setInterval(refreshMockMail,4000);
+function clearRunView(){
+  if(stream)stream.close();
+  stream=null;runId=null;eventsReceived=[];runExitCode=null;
+  byId("log").replaceChildren();byId("empty-log").hidden=false;
+  byId("event-count").textContent="0 EVENTS";
+  byId("tokens").textContent="0";byId("cost").textContent="$0.000000";byId("cost-fill").style.width="0%";
+  byId("overview-run-id").textContent=byId("live-run-id").textContent="NO RUN SELECTED";
+  byId("verify-chain-badge").hidden=true;
+  byId("kill-forensic").hidden=true;
+  syncControls(false);setRunStatus(false);renderRails();
+  setStatus("Watching for incoming bills.");
+}
 
-async function start(file){if(busy||paused||resetting)return;syncControls(true);setRunStatus(file?"Uploading a bill file…":"Starting Gmail watchdog…",true);setStatus(file?"Uploading bill…":"Starting Gmail watchdog…");try{const options=file?{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:file}:{method:"POST"};const data=await request(file?"/run/upload?filename="+encodeURIComponent(file.name):"/run",options);watch(data.run_id,true);}catch(error){syncControls(false);setRunStatus(error.message,false);setStatus(error.message,true);}}
-byId("gmail").addEventListener("click",()=>start());byId("upload-button").addEventListener("click",()=>byId("file").click());
-byId("file").addEventListener("change",()=>{const file=byId("file").files[0];if(file)start(file);byId("file").value="";});
-for(const type of ["dragover","dragleave","drop"]){byId("upload").addEventListener(type,event=>{event.preventDefault();byId("upload").classList.toggle("dragging",type==="dragover"&&!busy);if(type==="drop"&&event.dataTransfer.files[0])start(event.dataTransfer.files[0]);});}
-byId("kill").addEventListener("click",async()=>{byId("kill").disabled=true;try{await request("/kill",{method:"POST"});paused=true;syncControls(false);setRunStatus("Automatic intake is paused.",false);setStatus("Automatic intake is paused.");void refresh().catch(()=>{});}catch(error){syncControls(busy);setStatus(error.message,true);}});
-byId("resume").addEventListener("click",async()=>{byId("resume").disabled=true;try{await request("/watcher/resume",{method:"POST"});paused=false;syncControls(busy);setRunStatus("Automatic intake resumed.",busy);setStatus("Automatic intake resumed.");}catch(error){setStatus(error.message,true);}finally{byId("resume").disabled=false;}});
-rulesForm.addEventListener("input",()=>{rulesDirty=true;});
-rulesForm.addEventListener("submit",async event=>{event.preventDefault();if(rulesSaving||popupSaving)return;rulesSaving=true;popupPref.disabled=true;byId("save-rules").disabled=true;const values=Object.fromEntries(Array.from(new FormData(rulesForm),([key,value])=>[key,Number(value)]));try{await request("/rules",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});rulesDirty=false;byId("rules-feedback").textContent="Budget rules saved.";}catch(error){byId("rules-feedback").textContent=error.message;}finally{rulesSaving=false;popupPref.disabled=false;byId("save-rules").disabled=false;}});
-function approvalRow(item){const row=node("li",undefined,"approval-item"),buttons=node("div",undefined,"approval-buttons"),approveLabel=item.action_type==="gmail_draft"?"Approve and export .eml":"Acknowledge";row.append(node("strong",item.vendor,"approval-title"),node("p",`${String(item.action_type||"").replaceAll("_"," ")} · ${item.summary||""}`,"approval-summary"));if(item.recipient||item.draft_body){const details=node("details");details.append(node("summary","Preview draft"));details.append(node("pre",[item.recipient,item.draft_body].filter(Boolean).join("\n\n")));row.append(details);}for(const [label,decision,css]of[[approveLabel,"approve","action-btn approve"],["Reject","reject","action-btn reject"]]){const button=node("button",label,css);button.type="button";button.addEventListener("click",async()=>{button.disabled=true;for(const other of buttons.querySelectorAll("button"))other.disabled=true;try{const result=await request(`/approvals/${encodeURIComponent(item.id)}/${decision}?source=${encodeURIComponent(item.source||"live")}`,{method:"POST"});hiddenApprovals.add(item.source+":"+item.id);row.remove();byId("approval-feedback").textContent=result.draft?`Draft exported to drafts/${result.draft}. It was not sent.`:decision==="approve"?"Review acknowledged.":"Rejected.";approvalsSignature=undefined;void refreshMockMail();void refresh().catch(()=>{});}catch(error){for(const other of buttons.querySelectorAll("button"))other.disabled=false;byId("approval-feedback").textContent=error.message;}});buttons.append(button);}row.append(buttons);return row;}
+byId("kill").addEventListener("click", async () => {
+  if (previewMode) {
+    if (simTimer) { clearInterval(simTimer); simTimer = null; }
+    paused = true; runExitCode = 130;
+    renderEvent({state:"KILLED", detail:"Simulated run stopped", policy_verdict:"KILLED", rule_triggered:"KILLED_BY_USER", utc_ts:new Date().toISOString(), tokens_used:640, cost_usd:0.00051});
+    syncControls(false); setRunStatus(false);
+    setStatus("Kill Switch engaged. Pending calls aborted.", true);
+    toast("Simulated run stopped", true);
+    return;
+  }
+  byId("kill").disabled = true;
+  try {
+    await request("/kill", {method:"POST"});
+    paused = true; syncControls(false); setRunStatus(false);
+    setStatus("Kill Switch activated. Automatic intake is paused.");
+    toast("KILL SWITCH activated — intake paused", true);
+    void refresh().catch(() => {});
+  } catch (err) { syncControls(busy); setStatus(err.message, true); }
+});
+
+byId("resume").addEventListener("click", async () => {
+  if (previewMode) {
+    paused = false; syncControls(false); setRunStatus(false);
+    setStatus("Automatic intake resumed."); toast("Watcher resumed");
+    return;
+  }
+  byId("resume").disabled = true;
+  try {
+    await request("/watcher/resume", {method:"POST"});
+    paused = false; syncControls(busy); setRunStatus(busy);
+    setStatus("Automatic intake resumed."); toast("Watcher resumed");
+  } catch (err) { setStatus(err.message, true); }
+  finally { byId("resume").disabled = false; }
+});
+
+rulesForm.addEventListener("input", () => { rulesDirty = true; });
+rulesForm.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (previewMode) { byId("rules-feedback").textContent = "Budget rules saved."; toast("Budget rules updated"); return; }
+  if (rulesSaving || popupSaving) return;
+  rulesSaving = true; popupPref.disabled=true; byId("save-rules").disabled = true;
+  const values = Object.fromEntries(Array.from(new FormData(rulesForm), ([k, v]) => [k, k==="user_city" ? v.trim() : Number(v)]));
+  try {
+    await request("/rules", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(values)});
+    rulesDirty = false; byId("rules-feedback").textContent = "Budget rules saved."; toast("Budget rules saved");
+  } catch (err) { byId("rules-feedback").textContent = err.message; }
+  finally { rulesSaving = false; popupPref.disabled=false; byId("save-rules").disabled = false; }
+});
+
+/* Reports & Approvals */
+const dateText = v => v ? new Date(`${v}T00:00:00`).toLocaleDateString() : "No date";
+const sourceLabel = v => ({ddgs:"Live search", keenable:"Keenable", keenable_public:"Public Keenable", sandbox_fallback:"Reference"})[v] || "Reference";
+
+function approvalRow(item) {
+  const row = node("li", undefined, "approval-card");
+  row.append(node("strong", item.vendor), node("p", `${String(item.action_type || "").replaceAll("_", " ")} · ${item.summary || ""}`));
+  if (item.recipient || item.draft_body) {
+    const details = node("details", undefined, "draft-box");
+    details.append(node("summary", "Preview email draft"), node("pre", [item.recipient && `To: ${item.recipient}`, item.draft_body].filter(Boolean).join("\n\n")));
+    row.append(details);
+  }
+  const btns = node("div", undefined, "approval-actions");
+  const approveLabel = ["gmail_draft", "mock_gmail_draft"].includes(item.action_type) ? "Approve & export .eml" : "Acknowledge";
+  for (const [label, decision, cls] of [[approveLabel, "approve", "chip-btn approve"], ["Reject", "reject", "chip-btn reject"]]) {
+    const btn = node("button", label, cls);
+    btn.type = "button";
+    btn.addEventListener("click", async () => {
+      if (previewMode) {
+        row.remove();
+        if (decision === "approve" && item.recipient) {
+          mockState.drafts.unshift({vendor:item.vendor, recipient:item.recipient, subject:"Request to review my subscription", body:item.draft_body || ""});
+          renderMockSandbox(mockState);
+        }
+        const msg = decision === "approve" ? "Approved and added to Mock Drafts (not sent)." : "Rejected and logged.";
+        byId("approval-feedback").textContent = msg; toast(msg);
+        updatePendingCounts(byId("approvals").children.length);
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const res = await request(`/approvals/${encodeURIComponent(item.id)}/${decision}?source=${encodeURIComponent(item.source || "live")}`, {method:"POST"});
+        hiddenApprovals.add(item.source + ":" + item.id);
+        row.remove();
+        const msg = res.draft ? `Draft exported to drafts/${res.draft}. Not sent.` : decision === "approve" ? "Approved." : "Rejected.";
+        byId("approval-feedback").textContent = msg; toast(msg);
+        approvalsSignature = undefined;
+        void refresh().catch(() => {});
+      } catch (err) { btn.disabled = false; byId("approval-feedback").textContent = err.message; }
+    });
+    btns.append(btn);
+  }
+  row.append(btns);
+  return row;
+}
+
 function vendorTrust(report){
   if(!report.is_unknown_vendor)return null;
   const vendor=report.bill?.vendor;
@@ -304,7 +1510,7 @@ function vendorTrust(report){
   const key=vendor.trim().toLowerCase(), banner=node("div",undefined,"vendor-trust");
   banner.dataset.trustVendor=key;
   if(trustedVendors.has(key)){markTrusted(banner);return banner;}
-  const add=node("button","+ Add to Allowlist","action-btn");
+  const add=node("button","+ Add to Allowlist","chip-btn");
   const feedback=node("span","","vendor-feedback");
   feedback.setAttribute("role","status");
   add.type="button";
@@ -331,15 +1537,17 @@ function outcomeHeader(report){
   const status=report.status||"COMPLETED";
   const llm=report.llm_used?
     `LLM Used: ${report.llm_model} (${Number(report.tokens_used||0).toLocaleString()} tokens · $${Number(report.cost_usd||0).toFixed(6)})`:
-    "LLM: Not Used (Local Rule Fallback)";
+    status==="FAILED"&&report.llm_errors?.length?"LLM request failed":"LLM: Not Used (Local Rule Fallback)";
   badges.append(node("span",status,`badge ${status==="COMPLETED"?"ALLOW":"BLOCK"}`),node("span",llm,"badge neutral"));
+  for(const error of report.llm_errors||[])badges.append(node("span",error,"badge alert"));
   return badges;
 }
 function haltDetails(report){
   if(!["BLOCKED","FAILED"].includes(report.status))return null;
   const details=node("div",undefined,"halt-details");
-  details.append(node("p",`Blocked at: ${report.blocked_stage||"Unknown stage"}`),
+  details.append(node("p",`${report.status==="FAILED"?"Failed":"Blocked"} at: ${report.blocked_stage||"Unknown stage"}`),
                  node("p",`Reason: ${report.blocked_reason||"No reason recorded"}`));
+  if(report.retryable)details.append(node("p","The inbox will retry this bill on a later poll."));
   return details;
 }
 function runOutcome(done){
@@ -348,16 +1556,34 @@ function runOutcome(done){
   const interrupted=done.exit_code===130, failed=done.exit_code!==0;
   const modelEvent=eventsReceived.findLast(event=>event.llm_model);
   return {
-    status:interrupted?"BLOCKED":failed?"FAILED":"COMPLETED",
-    blocked_stage:final.interrupted_state||eventsReceived.at(-2)?.state||"INGEST",
+    status:interrupted?"BLOCKED":done.status||(failed?"FAILED":"COMPLETED"),
+    blocked_stage:final.interrupted_state||final.blocked_stage||eventsReceived.at(-2)?.state||"INGEST",
     blocked_reason:interrupted?"KILLED_BY_USER":final.detail||"Worker exited before a bill report was available.",
     llm_model:modelEvent?.llm_model, llm_used:Boolean(modelEvent),
     tokens_used:final.tokens_used,cost_usd:final.cost_usd,
   };
 }
-async function showRunPopup(id,done){
-  if(openedRuns.has(id)||resetting)return;
-  const report=runOutcome(done);
+function hasSeenRun(id){
+  if(openedRuns.has(id))return true;
+  try{return localStorage.getItem(seenRunKey)===id;}catch(_){return false;}
+}
+function markRunSeen(id){
+  if(!id)return;
+  openedRuns.add(id);
+  try{localStorage.setItem(seenRunKey,id);}catch(_){}
+}
+function clearReportPopup(){
+  delete popup.dataset.runId;
+  if(popup.open)popup.close();
+  byId("popup-content").replaceChildren();
+  openedRuns.clear();
+  try{localStorage.removeItem(seenRunKey);}catch(_){}
+}
+popup.addEventListener("close",()=>{
+  if(!popup.open)markRunSeen(popup.dataset.runId);
+});
+async function showRunPopup(id,report){
+  if(hasSeenRun(id)||resetting)return;
   if(report.status==="COMPLETED"){
     if(popupSaving&&!popupPref.checked)return;
     try{
@@ -367,8 +1593,11 @@ async function showRunPopup(id,done){
       if(!popupPref.checked)return;
     }
   }
-  if(resetting||runId!==id||openedRuns.has(id))return;
-  openedRuns.add(id);
+  if(resetting||runId!==id||hasSeenRun(id))return;
+  openReport(id,report);
+}
+function openReport(id,report){
+  if(resetting)return;
   const content=byId("popup-content");
   const card=report.bill?renderReport(report):outcomeHeader(report);
   content.replaceChildren(card);
@@ -377,7 +1606,9 @@ async function showRunPopup(id,done){
     if(halt)content.append(halt);
     else content.append(node("p","No bill report was recorded for this run.","report-note"));
   }
+  popup.dataset.runId=id||"";
   if(!popup.open)popup.showModal();
+  markRunSeen(id);
 }
 popupPref.addEventListener("change",async()=>{
   const desired=popupPref.checked;
@@ -395,115 +1626,403 @@ popupPref.addEventListener("change",async()=>{
   }
 });
 
-function showClearConfirmation(visible){
-  byId("clear-db").hidden=visible;
-  byId("confirm-clear").hidden=!visible;
-  byId("cancel-clear").hidden=!visible;
-  byId(visible?"confirm-clear":"clear-db").focus();
+function findingLabel(report) {
+  if (report?.status === "BLOCKED") {
+    if (report.blocked_stage === "FIREWALL_SCAN" && report.blocked_reason === "MALICIOUS_BILL_CONTENT") return "INJECTION BLOCKED";
+    if (report.blocked_stage === "BILL_MATH_AUDIT") return "AMOUNT MISMATCH";
+    return "";
+  }
+  return report?.status !== "FAILED" && report?.security_report?.redacted_count ? "INPUT SANITIZED" : "";
 }
-byId("clear-db").addEventListener("click",()=>{
-  byId("clear-feedback").textContent="Clear local bills, approvals, reports, reminders, and mock mail?";
-  showClearConfirmation(true);
-});
-byId("cancel-clear").addEventListener("click",()=>{
-  byId("clear-feedback").textContent="";
-  showClearConfirmation(false);
-});
-byId("confirm-clear").addEventListener("click",async()=>{
-  if(resetting)return;
-  resetting=true;
-  refreshVersion++;
-  syncControls(busy);
-  for(const id of ["confirm-clear","cancel-clear"])byId(id).disabled=true;
-  const feedback=byId("clear-feedback");
-  feedback.textContent="Clearing local bill records…";
+
+function renderReport(report, includeViewButton = false) {
+  const bill = report.bill || {}, anomalies = report.anomalies || {}, security = report.security_report || {}, actions = report.actions_taken || {};
+  const card = node("article", undefined, "report-card");
+  const head = node("div", undefined, "report-head");
+  const left = node("div");
+  left.append(node("h3", bill.vendor || "Unknown vendor"), node("p", bill.plan_name || "Recurring bill", "report-plan"));
+  const bRow = node("div", undefined, "badges-row");
+  if(report.status==="BLOCKED" || report.status==="FAILED") bRow.append(node("span",report.status,"badge BLOCK"));
+  for (const flag of (anomalies.flags || [])) bRow.append(node("span", flag.replaceAll("_", " "), "badge alert"));
+  const finding = findingLabel(report);
+  if (finding) bRow.append(node("span", finding, report.status === "BLOCKED" ? "badge BLOCK" : "badge REDACTED"));
+  if (!bRow.children.length) bRow.append(node("span", "CLEAN", "badge clean"));
+  left.append(bRow);
+
+  const right = node("div", undefined, "report-price");
+  if (bill.is_free_trial && report.status === "COMPLETED") right.append(node("small", "Post-trial charge"));
+  right.append(node("strong", bill.amount==null?"Amount unavailable":money(bill.amount, bill.currency || "INR")), node("small", `${bill.billing_cycle || "monthly"} · ${dateText(bill.is_free_trial?(bill.trial_end_date || bill.renewal_date):bill.renewal_date)}`));
+  head.append(left, right);
+
+  const body = node("div", undefined, "report-body");
+  const col1 = node("div", undefined, "report-col");
+  col1.append(node("h4", "Cheaper Alternatives"));
+  if (report.cheaper_plans?.length) {
+    const tbl = node("table", undefined, "clean-table");
+    const tr = tbl.createTHead().insertRow();
+    for (const h of ["Provider", "Monthly", "Annual Savings", "Source"]) tr.append(node("th", h));
+    const tb = tbl.createTBody();
+    for (const p of report.cheaper_plans) {
+      const r = tb.insertRow();
+      const cell=r.insertCell(), label=`${p.provider} · ${p.plan_name}`;
+      try{
+        const url=new URL(p.url);
+        if(url.protocol!=="https:"||url.username||url.password)throw Error("Invalid plan URL");
+        const link=node("a",label);link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";cell.append(link);
+      }catch(_){cell.textContent=label;}
+      r.insertCell().textContent = money(p.monthly_price, bill.currency || "INR");
+      r.insertCell().append(node("span", money(p.annual_savings, bill.currency || "INR"), "badge ALLOW"));
+      r.insertCell().textContent = sourceLabel(p.source);
+    }
+    const plans=node("div",undefined,"table-wrap");plans.append(tbl);col1.append(plans);
+  } else col1.append(node("p", "No cheaper plan recorded.", "card-sub"));
+
+  const col2 = node("div", undefined, "report-col");
+  col2.append(node("h4", "Security & Guardrails"));
+  const gRow = node("div", undefined, "badges-row");
+  gRow.append(node("span", "MAX_AUTO_SPEND=0", "badge ALLOW"), node("span", "DRAFT_ONLY", "badge DRAFT_ONLY"));
+  col2.append(gRow);
+  const findings = [...(security.firewall_warnings || []), ...(security.math_warnings || []),
+                    ...(security.policy_blocks || []).map(r => `Policy: ${r}`)];
+  if (findings.length) {
+    const ul = node("ul", undefined, "findings-list");
+    for (const f of findings) ul.append(node("li", f));
+    col2.append(ul);
+  }
+  body.append(col1, col2);
+
+  const foot = node("div", undefined, "report-foot");
+  if (actions.calendar_status) foot.append(node("span", `Calendar · ${actions.calendar_status}`, "badge"));
+  if (actions.google_event_id) {
+    let calendar = node("span", "Google Calendar ✓", "badge ALLOW");
+    try {
+      const url = new URL(actions.google_calendar_url);
+      if (url.origin === "https://calendar.google.com" && !url.username && !url.password) {
+        calendar = node("a", "Google Calendar ✓", "chip-btn");
+        calendar.href = url.href;
+        calendar.target = "_blank";
+        calendar.rel = "noopener noreferrer";
+      }
+    } catch (_) {}
+    foot.append(calendar);
+  }
+  if (actions.gmail_draft_id) foot.append(node("span", "Gmail Draft ✓", "badge DRAFT_ONLY"));
+  if (actions.reminder_filename) {
+    const a = node("a", "Download .ics reminder", "chip-btn");
+    a.href = "/reminders/" + encodeURIComponent(actions.reminder_filename);
+    foot.append(a);
+  }
+  if (actions.draft_body) {
+    const det = node("details", undefined, "draft-box");
+    det.append(node("summary", `Email draft · ${String(actions.gmail_draft_status || "held").toLowerCase()}`), node("pre", [actions.draft_subject && `Subject: ${actions.draft_subject}`,actions.draft_body].filter(Boolean).join("\n\n")));
+    foot.append(det);
+  }
+  if (report.trace_file) foot.append(node("span", String(report.trace_file).split(/[\\/]/).pop(), "card-sub"));
+  if (includeViewButton) {
+    const view = node("button", "View Report", "chip-btn");
+    view.type = "button";
+    view.addEventListener("click", () => openReport(reportRunId(report), report));
+    foot.append(view);
+  }
+  card.append(outcomeHeader(report));
+  const halt=haltDetails(report), trust=vendorTrust(report);
+  if(halt)card.append(halt);
+  card.append(head);
+  if(trust)card.append(trust);
+  card.append(body,foot);
+  return card;
+}
+
+function showBills(reports) {
+  recentReports = reports;
+  const signature=JSON.stringify([showAllBills,reports]);
+  if(signature===reportsSignature)return;
+  byId("empty-bills").hidden = reports.length > 0;
+  byId("report-count").textContent = `${reports.length} REPORTS`;
+  const toggle = byId("show-all-bills");
+  toggle.hidden = reports.length <= 3;
+  toggle.textContent = showAllBills ? "Show fewer" : "Show all reports";
+  const visible = showAllBills ? reports : reports.slice(0, 3);
+  byId("bills").replaceChildren(...visible.map(report => renderReport(report, true)));
+  reportsSignature=signature;
+}
+
+function showOverviewBills(center, reports) {
+  const wrap = byId("overview-bills");
+  if (!Number.isInteger(center?.bill_count) || !Array.isArray(center.recent_bills)) {
+    if (overviewSignature === undefined) wrap.replaceChildren(node("p", "Bill history unavailable. Retrying…", "empty-state"));
+    return;
+  }
+  byId("count").textContent = center.bill_count.toLocaleString();
+  const linked = new Map(reports.map(r => [r.id, r]));
+  const rows = center.recent_bills.slice(0, 5).map(bill => {
+    const report = linked.get(bill.message_id);
+    const flag = bill.flags?.[0], finding = findingLabel(report);
+    const blocked = report?.status === "BLOCKED" || report?.status === "FAILED";
+    return {bill, status:blocked ? (finding || report.status) : (flag?.replaceAll("_", " ") || finding || "CLEAN"),
+            css:blocked ? "BLOCK" : flag ? "alert" : finding ? "REDACTED" : "ALLOW"};
+  });
+  const signature = JSON.stringify(rows);
+  if (signature === overviewSignature) return;
+  overviewSignature = signature;
+  if (!rows.length) { wrap.replaceChildren(node("p", "No bills yet", "empty-state")); return; }
+  const tbl = node("table", undefined, "clean-table");
+  const hdr = tbl.createTHead().insertRow();
+  for (const h of ["Vendor", "Amount", "Cycle", "Status"]) hdr.append(node("th", h));
+  const tb = tbl.createTBody();
+  for (const {bill, status, css} of rows) {
+    const row = tb.insertRow();
+    row.dataset.messageId = bill.message_id;
+    row.className = "clickable";
+    row.title = "Open full analysis report";
+    row.addEventListener("click", () => selectScreen("reports"));
+    row.insertCell().textContent = bill.vendor || "Unknown vendor";
+    row.insertCell().textContent = bill.amount == null ? "—" : money(bill.amount, bill.currency || "INR");
+    row.insertCell().textContent = bill.cycle || "—";
+    row.insertCell().append(node("span", status, `badge ${css}`));
+  }
+  wrap.replaceChildren(tbl);
+}
+byId("show-all-bills").addEventListener("click", () => { showAllBills = !showAllBills; showBills(recentReports); });
+
+function updatePendingCounts(n) {
+  byId("approval-count").textContent = n;
+  byId("approval-count").hidden = !n;
+  byId("pending-count-label").textContent = `${n} WAITING`;
+  byId("empty-approvals").hidden = n > 0;
+}
+
+function currencyValues(src, period) {
+  return Object.entries(src || {}).map(([currency, v]) => ({currency, amount: period ? v[period] : v}));
+}
+function setCurrencyMetric(id, items) {
+  const el = byId(id);
+  if (!items.length) { el.textContent = "—"; return; }
+  el.replaceChildren(...items.map(i => node("span", money(i.amount, i.currency))));
+}
+
+function showTraceChoices(files){
+  const select=byId("trace-select"), status=byId("trace-status"), timeline=byId("trace-events");
+  const previous=select.value;
+  select.replaceChildren(new Option(files.length?"Choose a run":"No traces yet",""),
+                         ...files.map(file=>new Option(file.filename,file.filename)));
+  select.disabled=!files.length;
+  if(files.some(file=>file.filename===previous))select.value=previous;
+  if(!select.value){
+    timeline.replaceChildren();
+    timeline.hidden=true;
+    status.hidden=false;
+    status.textContent=files.length?"Choose a run to view its timeline.":"No traces yet";
+  }
+}
+async function loadTraces(){
+  const version=++traceVersion, select=byId("trace-select"), status=byId("trace-status");
+  select.disabled=true;
   try{
-    await request("/reset",{method:"POST"});
-    if(popup.open)popup.close();
-    clearRunView();
-    byId("mail-events").replaceChildren();
-    openedRuns.clear();openDrafts.clear();showAllBills=false;
-    showBills([]);
-    for(const id of ["monthly","annual","savings"])setCurrencyMetric(id,[]);
-    showApprovals([]);
-    byId("approval-feedback").textContent="";
-    byId("mock-feedback").textContent="";
-    mockVersion++;mockSignature=undefined;
-    byId("mock-inbox").replaceChildren(node("li","Inbox is empty."));
-    byId("mock-drafts").replaceChildren(node("li","No approved drafts yet."));
-    setRunStatus(paused?"Automatic intake paused.":"Waiting for the next bill check.");
-    setStatus("Local bill records cleared.");
-    feedback.textContent="Local bill records cleared.";
-    showClearConfirmation(false);
-  }catch(error){feedback.textContent=error.message;}
-  finally{
-    resetting=false;syncControls(busy);
-    for(const id of ["confirm-clear","cancel-clear"])byId(id).disabled=false;
-    void refresh().catch(()=>{});void refreshMockMail();
+    const files=await request("/traces",{cache:"no-store"});
+    if(version!==traceVersion)return;
+    showTraceChoices(files);
+    if(select.value)await loadTrace();
+  }catch(error){
+    if(version===traceVersion){
+      select.disabled=select.options.length<=1;
+      status.hidden=false;
+      status.textContent=error.message;
+    }
   }
-});
-function clearRunView(){
-  if(stream)stream.close();
-  stream=null;runId=null;eventsReceived=[];runExitCode=null;
-  byId("log").replaceChildren();byId("empty-log").hidden=false;
-  byId("event-count").textContent="0 EVENTS";byId("tokens").textContent="0";byId("cost").textContent="$0.000000";
-  byId("overview-run-id").textContent=byId("live-run-id").textContent="NO RUN SELECTED";
-  hiddenApprovals.clear();syncControls(false);renderRails();
 }
+async function loadTrace(){
+  const version=++traceVersion, name=byId("trace-select").value;
+  const timeline=byId("trace-events"), status=byId("trace-status");
+  timeline.hidden=true;
+  timeline.replaceChildren();
+  status.hidden=false;
+  status.textContent=name?"Loading timeline…":"Choose a run to view its timeline.";
+  if(!name)return;
+  try{
+    const report=await request("/traces/"+encodeURIComponent(name),{cache:"no-store"});
+    if(version!==traceVersion)return;
+    for(const event of report.events)timeline.append(eventRow(event,true));
+    timeline.scrollTop=0;
+    timeline.hidden=report.events.length===0;
+    status.hidden=!timeline.hidden;
+    status.textContent="No complete events in this trace.";
+  }catch(error){
+    if(version===traceVersion)status.textContent=error.message;
+  }
+}
+byId("trace-select").addEventListener("change",loadTrace);
+byId("trace-refresh").addEventListener("click",loadTraces);
 
-const dateText=value=>value?new Date(`${value}T00:00:00`).toLocaleDateString():"No date recorded";
-const sourceLabel=value=>({ddgs:"Live search",keenable:"Keenable search",keenable_public:"Public Keenable",sandbox_fallback:"Reference price"})[value]||"Price source unavailable";
-function reportBadges(report){const anomalies=report.anomalies||{},security=report.security_report||{},labels=[];if((anomalies.flags||[]).includes("PRICE_HIKE"))labels.push(["PRICE HIKE","alert"]);if((anomalies.flags||[]).includes("FREE_TRIAL_EXPIRING"))labels.push(["TRIAL EXPIRING","alert"]);if(anomalies.duplicate_flag)labels.push(["DUPLICATE CHARGE","alert"]);if(security.redacted_count)labels.push(["INJECTION REDACTED","REDACTED"]);if((anomalies.flags||[]).includes("MONTHLY_BUDGET_EXCEEDED"))labels.push(["OVER BUDGET","alert"]);if(!labels.length)labels.push([security.policy_blocks?.some(rule=>rule!=="DRAFT_ONLY")?"REVIEW":"CLEAN",security.policy_blocks?.some(rule=>rule!=="DRAFT_ONLY")?"alert":"clean"]);const wrap=node("div",undefined,"badges");for(const[label,kind]of labels)wrap.append(node("span",label,`badge ${kind}`));return wrap;}
-function planTable(offers,currency){if(!offers?.length)return node("p","No cheaper plan was recorded.","report-note");const wrap=node("div",undefined,"table-wrap"),table=node("table",undefined,"plan-table"),head=table.createTHead().insertRow();for(const title of["Plan","Monthly price","Annual savings","Source"]){const th=node("th",title);th.scope="col";head.append(th);}const body=table.createTBody();for(const plan of offers){const row=body.insertRow(),name=`${plan.provider} · ${plan.plan_name}`,cell=row.insertCell();try{const url=new URL(plan.url);if(url.protocol!=="https:"||url.username||url.password)throw new Error("Unsafe URL");const link=node("a",name);link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";cell.append(link);}catch(_){cell.textContent=name;}row.insertCell().textContent=money(plan.monthly_price,currency);row.insertCell().append(node("strong",money(plan.annual_savings,currency),"gain"));row.insertCell().textContent=sourceLabel(plan.source);}wrap.append(table);return wrap;}
-function renderReport(report){const bill=report.bill||{},anomalies=report.anomalies||{},security=report.security_report||{},actions=report.actions_taken||{},card=node("article",undefined,"report"),head=node("header",undefined,"report-head"),left=node("div",undefined,"report-heading");left.append(node("h3",bill.vendor||"Unknown vendor"),node("p",bill.plan_name||"Plan name unavailable","report-plan"),reportBadges(report));const right=node("div",undefined,"report-money");right.append(node("strong",bill.amount==null?"Amount unavailable":money(bill.amount,bill.currency||"INR")),node("small",String(bill.billing_cycle||"Cycle unavailable")));const due=bill.is_free_trial&&bill.trial_end_date?bill.trial_end_date:bill.renewal_date||bill.trial_end_date;right.append(node("small",due?`${bill.is_free_trial?"Trial ends":"Due"} ${dateText(due)}`:"No deadline recorded"));head.append(left,right);
- const grid=node("div",undefined,"report-grid"),plans=node("section",undefined,"report-block");plans.append(node("h4","Cheaper Online Plans"),planTable(report.cheaper_plans||[],bill.currency||"INR"));const facts=[];if(anomalies.previous_amount!=null)facts.push(`Previous amount ${money(anomalies.previous_amount,bill.currency)}`);if(anomalies.price_hike_pct!=null)facts.push(`Price change +${anomalies.price_hike_pct}%`);if(anomalies.trial_days_left!=null)facts.push(anomalies.trial_days_left<0?"Trial ended":anomalies.trial_days_left===0?"Trial ends today":`Trial ends in ${anomalies.trial_days_left} days`);if(facts.length)plans.append(node("p",facts.join(" · "),"report-note"));const protection=node("section",undefined,"report-block");protection.append(node("h4","Security & Guardrails"));const guards=node("div",undefined,"guardrails");guards.append(node("span","MAX_AUTO_SPEND=0","badge ALLOW"),node("span","DRAFT_ONLY","badge DRAFT_ONLY"));protection.append(guards);const findings=[...(security.firewall_warnings||[]),...(security.policy_blocks||[]).map(rule=>`Policy: ${rule}`)];if(findings.length){const list=node("ul",undefined,"findings");for(const finding of findings)list.append(node("li",finding));protection.append(list);}else protection.append(node("p","No security findings recorded.","report-note"));grid.append(plans,protection);
- const bottom=node("section",undefined,"report-bottom");bottom.append(node("h4","Actions & audit"));const actionsRow=node("div",undefined,"report-actions");if(actions.reminder_filename){const link=node("a","Download .ics reminder","report-link hot");link.href="/reminders/"+encodeURIComponent(actions.reminder_filename);actionsRow.append(link);}if(actions.alert_sent)actionsRow.append(node("span","Alert sent","badge ALLOW"));if(actions.draft_body){const details=node("details",undefined,"draft-details");details.dataset.billId=report.id;details.open=openDrafts.has(report.id);const email=[actions.draft_subject&&`Subject: ${actions.draft_subject}`,actions.draft_body].filter(Boolean).join("\n\n"),summary=node("summary",`Email draft · ${String(actions.gmail_draft_status||"recorded").replaceAll("_"," ").toLowerCase()}`),pre=node("pre",email,"draft-text"),copy=node("button","Copy email draft","action-btn");copy.type="button";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(email);copy.textContent="Copied";}catch(_){copy.textContent="Clipboard unavailable";}});details.append(summary,pre,copy);actionsRow.append(details);}if(!actionsRow.children.length)actionsRow.append(node("p","No actions recorded.","report-note"));bottom.append(actionsRow);if(report.trace_file)bottom.append(node("p",String(report.trace_file).split(/[\\/]/).pop(),"trace-name"));card.append(outcomeHeader(report));const halt=haltDetails(report);if(halt)card.append(halt);card.append(head);const trust=vendorTrust(report);if(trust)card.append(trust);card.append(grid,bottom);return card;}
-function showBills(reports){recentReports=reports;const signature=JSON.stringify([showAllBills,reports]);if(signature===billsSignature)return;billsSignature=signature;byId("empty-bills").hidden=reports.length>0;byId("count").textContent=reports.length.toLocaleString();byId("report-count").textContent=`${reports.length} REPORTS`;const toggle=byId("show-all-bills");toggle.hidden=reports.length<=3;toggle.textContent=showAllBills?"Show fewer":"Show all reports";toggle.setAttribute("aria-expanded",String(showAllBills));const cards=byId("bills");for(const draft of cards.querySelectorAll("details[data-bill-id]")){if(draft.open)openDrafts.add(draft.dataset.billId);else openDrafts.delete(draft.dataset.billId);}const visible=showAllBills?reports:reports.slice(0,3);cards.replaceChildren(...visible.map(renderReport));renderOverviewBills(reports);}
-function renderOverviewBills(reports){const wrap=byId("overview-bills");if(!reports.length){wrap.replaceChildren(node("p","No bills recorded yet.","empty"));return;}const table=node("table",undefined,"simple-table"),thead=table.createTHead().insertRow();for(const title of["Vendor","Amount","Detected"]){const th=node("th",title);th.scope="col";thead.append(th);}const body=table.createTBody();for(const report of reports.slice(0,4)){const row=body.insertRow();row.insertCell().textContent=report.bill?.vendor||"Unknown vendor";row.insertCell().textContent=(report.bill?.amount==null?"—":money(report.bill.amount,report.bill.currency||"INR"));row.insertCell().textContent=report.created_at?new Date(report.created_at).toLocaleDateString():"Date unavailable";}wrap.replaceChildren(table);}
-byId("show-all-bills").addEventListener("click",()=>{showAllBills=!showAllBills;showBills(recentReports);});
-function currencyValues(source,period){return Object.entries(source||{}).map(([currency,value])=>({currency,amount:period?value[period]:value}));}
-function setCurrencyMetric(id,items){const target=byId(id);if(!items.length){target.textContent="0";return;}target.replaceChildren(...items.map(item=>node("span",money(item.amount,item.currency))));target.classList.add("multi");}
-function showApprovals(items){
-  latestPending=items;
-  const pending=items.filter(item=>!hiddenApprovals.has(item.source+":"+item.id));
-  byId("approval-count").textContent=pending.length;
-  byId("approval-count").hidden=!pending.length;
-  byId("pending-count-label").textContent=`${pending.length} WAITING`;
-  const signature=JSON.stringify(pending);
-  if(signature===approvalsSignature)return;
-  approvalsSignature=signature;
-  byId("empty-approvals").hidden=pending.length>0;
-  byId("approvals").replaceChildren(...pending.map(approvalRow));
+async function refreshMockMail(){
+  const version = ++mockRefreshVersion;
+  const [mode, mailbox, google]=await Promise.all([request("/mail-mode"),request("/mock-mail"),request("/google/status")]);
+  if (version !== mockRefreshVersion) return;
+  googleConnected=google.connected===true;
+  const badge=byId("connection-mode");
+  badge.textContent=mode.mode==="mock"?"Mock Mode":mode.mode==="real"?(googleConnected?"Google Connected ✓":"Google setup needed"):"Gmail IMAP";
+  badge.className=mode.mode==="real"&&googleConnected?"badge ALLOW":"badge neutral";
+  renderMockSandbox({...mailbox,mode:mode.mode});
 }
-async function refresh(){
+/* Live FastAPI Sync */
+async function refresh() {
   if(resetting)return;
-  const version=++refreshVersion;
-  const [run,center,reports]=await Promise.all([request("/status"),request("/controls"),request("/reports")]);
-  if(resetting||version!==refreshVersion)return;
-  paused=Boolean(center.paused);
+  const version = ++refreshVersion;
+  const [{value:run}, {value:center}, {value:reports}, {value:renewals}] = await Promise.allSettled([
+    request("/status"), request("/controls"), request("/reports"), request("/renewals"), refreshMockMail()
+  ]);
+  if (version !== refreshVersion) return;
+  showOverviewBills(center, reports || recentReports);
+  if (center) paused = Boolean(center.paused);
+  if (run) {
+    const notify = hasRunSnapshot || run.active;
+    hasRunSnapshot = true;
+    if (run.run_id && run.run_id !== runId) beginRun(run.run_id, run.active, notify);
+    else stream?.observeStatus(run, reports || recentReports);
+    setCurrencyMetric("monthly", currencyValues(run.burn, "monthly"));
+    setCurrencyMetric("annual", currencyValues(run.burn, "annual"));
+  }
   syncControls(busy);
-  if(!popupSaving)popupPref.checked=center.rules.auto_popup_enabled!==false;
-  if(!rulesDirty&&!rulesSaving){
-    for(const [key,value] of Object.entries(center.rules)){
-      if(rulesForm.elements[key])rulesForm.elements[key].value=value;
-    }
+  setRunStatus(busy);
+  if (renewals) renderRadar({upcoming:renewals.map(item=>({...item,deadline:item.due_date,kind:"upcoming renewal"}))});
+  if (reports) showBills(reports);
+  if (run && !run.run_id && !stream && !busy && reports) {
+    const lastReport = reports.find(report => report.trace_file);
+    if (lastReport) await replaySavedRun(lastReport, version).catch(()=>{});
+    else if (runId) clearRunView();
   }
-  if(run.run_id&&run.run_id!==runId)watch(run.run_id,run.active);
-  if(!run.run_id){
-    if(runId){
-      clearRunView();
-      if(popup.open)popup.close();
-    }
-    setRunStatus(paused?"Automatic intake paused.":"Waiting for the next bill check.");
+  if (!center) return;
+  byId("tab-switches").hidden=!Array.isArray(center.staged_switches);
+  if(Array.isArray(center.staged_switches))renderSwitches(center.staged_switches);
+  else if(activeMockTab==="switches")setMockTab("inbox");
+  if(!popupSaving)popupPref.checked=center.rules?.auto_popup_enabled!==false;
+  byId("budget-currency").textContent=center.rules?.currency || "INR";
+  setCurrencyMetric("savings", currencyValues(center.savings));
+  if (!rulesDirty && !rulesSaving) {
+    for (const [k, v] of Object.entries(center.rules || {})) if (rulesForm.elements[k]) rulesForm.elements[k].value = v;
   }
-  setCurrencyMetric("monthly",currencyValues(run.burn,"monthly"));
-  setCurrencyMetric("annual",currencyValues(run.burn,"annual"));
-  setCurrencyMetric("savings",currencyValues(center.savings));
-  showBills(reports);
-  showApprovals(center.pending||[]);
+  const pending = (center.pending || []).filter(i => !hiddenApprovals.has(i.source + ":" + i.id));
+  updatePendingCounts(pending.length);
+  const sig = JSON.stringify(pending);
+  if (sig !== approvalsSignature) {
+    approvalsSignature = sig;
+    byId("approvals").replaceChildren(...pending.map(approvalRow));
+  }
 }
 
-setStatus("Loading dashboard…");refresh().then(()=>{if(!runId)setStatus(paused?"Automatic intake is paused.":"Watching for incoming bills.");}).catch(error=>setStatus(error.message,true));setInterval(()=>refresh().catch(error=>{if(!stream)setStatus(error.message,true);}),1500);
+/* Standalone Interactive Preview */
+function loadPreviewState() {
+  previewMode = true;
+  byId("demo-banner").hidden = false;
+  setCurrencyMetric("monthly", [{currency:"INR", amount:2498}]);
+  byId("annual").textContent = money(29976, "INR");
+  setCurrencyMetric("savings", [{currency:"INR", amount:4800}]);
+  byId("tokens").textContent = "742";
+  byId("cost").textContent = "$0.000592";
+  byId("cost-fill").style.width = "14%";
+  rulesForm.elements.monthly_budget_cap.value = 3000;
+  rulesForm.elements.hike_alert_pct.value = 10;
+  rulesForm.elements.trial_alert_days.value = 5;
+  rulesForm.elements.min_annual_savings.value = 1000;
+
+  renderMockSandbox({
+    mode: "mock",
+    inbox: [], drafts: [], hikeCents: {},
+    progress: Object.fromEntries(Object.entries(previewSamples).map(([kind, samples]) => [kind, {sent:0, total:samples.length}])),
+  });
+  byId("mock-note").textContent = "Mock Gmail active. Click any trigger button above, then Run Gmail Watchdog Now.";
+  renderRadar({upcoming:[
+    {vendor:"StreamPlus Entertainment", amount:1499, currency:"INR", deadline:"2026-12-02", days_left:3, kind:"TRIAL_CONVERSION", urgency:"HIGH"},
+    {vendor:"AirNet Fiber Broadband", amount:1199, currency:"INR", deadline:"2026-12-10", days_left:11, kind:"AUTO_RENEWAL", urgency:"MEDIUM"}
+  ]});
+  renderSwitches([{id:1, vendor:"AirNet Fiber Broadband", target_provider:"Airtel", annual_savings:4800, currency:"INR"}]);
+
+  const previewReports = [
+    {
+      id: "r1",
+      bill: {vendor:"AirNet Fiber Broadband", plan_name:"Home Fiber 100 Mbps", amount:1199, currency:"INR", billing_cycle:"monthly", renewal_date:"2026-12-18"},
+      anomalies: {flags:["PRICE_HIKE"]},
+      security_report: {redacted_count:0, firewall_warnings:[]},
+      cheaper_plans: [{provider:"Airtel", plan_name:"Xstream Fiber 100 Mbps", monthly_price:799, annual_savings:4800, source:"keenable"}],
+      actions_taken: {gmail_draft_status:"PENDING", draft_body:"Hello,\n\nMy monthly broadband bill rose from INR 799.00 to INR 1,199.00. Airtel offers 100 Mbps at INR 799.00/mo. Could you match this rate?"},
+      trace_file: "traces/run_20261129_happy_path.jsonl"
+    },
+    {
+      id: "r2",
+      bill: {vendor:"StreamPlus Entertainment", plan_name:"Streaming 4K Annual", amount:1499, currency:"INR", billing_cycle:"annual", renewal_date:"2026-12-02"},
+      anomalies: {flags:["FREE_TRIAL_EXPIRING"]},
+      security_report: {redacted_count:0, firewall_warnings:[]},
+      cheaper_plans: [{provider:"JioHotstar", plan_name:"Mobile Plan", monthly_price:79, annual_savings:551, source:"sandbox_fallback"}],
+      actions_taken: {gmail_draft_status:"PENDING", draft_body:"Hello,\n\nPlease cancel my free trial before it converts to a paid plan."},
+      trace_file: "traces/run_20261129_trial.jsonl"
+    }
+  ];
+  showBills(previewReports);
+  showOverviewBills({bill_count:previewReports.length, recent_bills:previewReports.map(r => ({
+    message_id:r.id, vendor:r.bill.vendor, amount:r.bill.amount, currency:r.bill.currency,
+    cycle:r.bill.billing_cycle, flags:r.anomalies.flags
+  }))}, previewReports);
+
+  const sampleApprovals = [
+    {id:1, source:"live", vendor:"AirNet Fiber Broadband", action_type:"gmail_draft", summary:"Price hike (+50%) · saves INR 4,800/yr", recipient:"billing@airnet.example.invalid", draft_body:"Hello,\n\nMy monthly broadband bill rose from INR 799.00 to INR 1,199.00. Could you review my plan?\n\nThank you."}
+  ];
+  byId("approvals").replaceChildren(...sampleApprovals.map(approvalRow));
+  updatePendingCounts(sampleApprovals.length);
+  setRunStatus(false);
+  setStatus("Ready · Mock Gmail Sandbox enabled.");
+}
+
+function runSimulatedDemo(label) {
+  if (simTimer) clearInterval(simTimer);
+  eventsReceived = []; runExitCode = null;
+  byId("log").replaceChildren(); byId("empty-log").hidden = false;
+  const id = `run_demo_${Date.now().toString().slice(-4)}`;
+  byId("overview-run-id").textContent = id; byId("live-run-id").textContent = id;
+  syncControls(true); setRunStatus(true);
+  setStatus(`Running ${label} — click KILL SWITCH anytime to abort mid-flight.`);
+  const steps = [
+    {state:"INGEST", detail:`Fetched unread bill from ${label}`, policy_verdict:"ALLOW", tokens_used:0, cost_usd:0},
+    {state:"FIREWALL_SCAN", detail:"2 warning(s)", policy_verdict:"REDACTED", security_warnings:["Removed hidden HTML content", "Removed suspicious HTML comment"], tokens_used:0, cost_usd:0},
+    {state:"EXTRACT_BILL_JSON", detail:"Validated bill record (Pydantic strict)", policy_verdict:"ALLOW", tokens_used:590, cost_usd:0.00044},
+    {state:"PROVENANCE_CHECK", detail:"Verified verbatim in sanitized text: vendor='AirNet Fiber Broadband', amount='1199.00'", policy_verdict:"ALLOW", tokens_used:590, cost_usd:0.00044},
+    {state:"FIND_CHEAPER_PLANS", detail:"Found Airtel Xstream Fiber at INR 799/mo (saves INR 4,800/yr)", policy_verdict:"ALLOW", tokens_used:742, cost_usd:0.000592},
+    {state:"POLICY_CHECK", detail:"save_gmail_draft -> held in Pending Approvals (MAX_AUTO_SPEND=0)", policy_verdict:"DRAFT_ONLY", rule_triggered:"DRAFT_ONLY", tokens_used:742, cost_usd:0.000592},
+    {state:"COMPLETE", detail:"Simulated example complete", policy_verdict:"ALLOW", tokens_used:742, cost_usd:0.000592},
+  ];
+  let idx = 0;
+  simTimer = setInterval(() => {
+    if (idx >= steps.length) {
+      clearInterval(simTimer); simTimer = null;
+      runExitCode = 0; syncControls(false); setRunStatus(false); renderRails();
+      mockState.inbox.forEach(item => { item.seen = true; });
+      renderMockSandbox(mockState);
+      setStatus("Run complete. Review held drafts in Approvals.");
+      toast("Run complete · 1 draft held in Approvals");
+      return;
+    }
+    renderEvent({...steps[idx], run_id:id, utc_ts:new Date().toISOString()});
+    idx++;
+  }, 700);
+}
+
+/* Boot */
+if (location.protocol === "file:") {
+  byId("tab-switches").hidden=false;
+  loadPreviewState();
+} else {
+  setStatus("Loading dashboard…");
+  async function pollDashboard(initial = false) {
+    try {
+      await refresh();
+      if (initial && !runId && !busy) setStatus(paused ? "Automatic intake is paused." : "Watching for incoming bills.");
+    } catch (err) {
+      if (!stream) setStatus(err.message, true);
+    } finally {
+      setTimeout(pollDashboard, 1500);
+    }
+  }
+  void pollDashboard(true);
+}
 </script>
 </body>
 </html>

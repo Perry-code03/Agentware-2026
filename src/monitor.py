@@ -1,4 +1,4 @@
-"""Serve the local BillGuard dashboard and its live run feed."""
+"""Serve the local BillGate dashboard and its live run feed."""
 
 import asyncio
 import json
@@ -16,6 +16,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from src.audit import read_events
 from src.control import control_routes
 from src.daemon import BillDaemon
+from src.google_auth import google_connected
+from src.history_routes import history_routes
 from src.ledger import read_burn
 from src.mail_control import mail_routes
 from src.reports import latest_run_report, recent_reports
@@ -58,6 +60,7 @@ def create_app(
     drafts: Path = Path("drafts"),
 ) -> FastAPI:
     runner = supervisor if supervisor is not None else RunSupervisor()
+    runner.approval_drafts = drafts
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -66,7 +69,7 @@ def create_app(
         app.state.closing = closing
         originals = _install_signal_handlers(closing)
         telegram = start_telegram(runner)
-        daemon = asyncio.create_task(BillDaemon(runner, incoming).watch(closing)) if incoming else None
+        daemon = asyncio.create_task(BillDaemon(runner, incoming).watch(closing))
         stop_on_signal = asyncio.create_task(_stop_on_signal(closing, runner, telegram, daemon))
         try:
             yield
@@ -76,17 +79,18 @@ def create_app(
             for signum, handler in originals.items():
                 signal.signal(signum, handler)
 
-    app = FastAPI(title="BillGuard", lifespan=lifespan)
+    app = FastAPI(title="BillGate", lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_LOCAL_HOSTS)
     app.include_router(control_routes(runner, _check_origin, drafts))
 
     app.include_router(mail_routes(runner, _check_origin))
+    app.include_router(history_routes(runner.db, runner.upload_db, runner.traces))
 
-    def start_run(**kwargs) -> dict:
+    def start_run(start, **kwargs) -> dict:
         if app.state.closing.is_set():
             raise HTTPException(503, "The dashboard is shutting down")
         try:
-            run = runner.start(**kwargs)
+            run = start(**kwargs)
         except RuntimeError as error:
             raise HTTPException(409, str(error)) from None
         return {"run_id": run.trace.run_id}
@@ -98,6 +102,10 @@ def create_app(
     @app.get("/reports")
     async def reports() -> list[dict]:
         return await asyncio.to_thread(recent_reports, runner.db, runner.upload_db)
+
+    @app.get("/google/status")
+    def google_status() -> dict:
+        return {"connected": google_connected()}
 
     @app.get("/reminders/{filename}")
     async def reminder(filename: str) -> FileResponse:
@@ -117,10 +125,19 @@ def create_app(
             "active": bool(current and current.active), "burn": burn,
         }
 
+    @app.get("/api/status")
+    async def live_status(run_id: str | None = None) -> dict:
+        candidates = (runner.current, runner.visible)
+        run = next((run for run in candidates if run and (run_id is None or run.trace.run_id == run_id)), None)
+        active = bool(run and run.active)
+        outcome = await _run_outcome(run, runner.db, runner.upload_db) if run and not active else None
+        return {"status": "RUNNING" if active else "READY",
+                "run_id": run.trace.run_id if run else run_id, "outcome": outcome}
+
     @app.post("/run", status_code=202)
     async def gmail(request: Request) -> dict:
         _check_origin(request)
-        return start_run()
+        return start_run(runner.scan_inbox)
 
     @app.post("/run/pdf", status_code=202)
     async def pdf(request: Request) -> dict:
@@ -132,7 +149,7 @@ def create_app(
     async def upload(request: Request, filename: str) -> dict:
         _check_origin(request)
         if runner.paused:
-            raise HTTPException(409, "BillGuard is paused. Resume intake before uploading.")
+            raise HTTPException(409, "BillGate is paused. Resume intake before uploading.")
         if runner.current and runner.current.active:
             raise HTTPException(409, "A watchdog run is already active")
         suffix = Path(filename).suffix.lower()
@@ -142,7 +159,7 @@ def create_app(
         try:
             path = Path(temporary.name) / f"uploaded{suffix}"
             await _save_upload(request, path)
-            return start_run(path=path, temporary=temporary, local_actions_only=True)
+            return start_run(runner.start, path=path, temporary=temporary, local_actions_only=True)
         except BaseException:
             temporary.cleanup()
             raise
@@ -211,13 +228,20 @@ async def _stream(run: Run, request: Request, closing: asyncio.Event, offset: in
             # Read once more because the worker could have exited during the previous read.
             if read_events(run.trace.path, offset):
                 continue
-            report = await asyncio.to_thread(latest_run_report, run.trace.run_id, *databases)
-            done = {"exit_code": run.task.result()}
-            if report is not None:
-                done["report"] = report
-            yield f"event: done\ndata: {json.dumps(done)}\n\n"
+            outcome = await _run_outcome(run, *databases)
+            yield f"event: run_end\ndata: {json.dumps(outcome)}\n\n"
             return
         await asyncio.sleep(0.10)
+
+
+async def _run_outcome(run: Run, *databases: Path) -> dict:
+    exit_code = 130 if run.task.cancelled() else (1 if run.task.exception() else run.task.result())
+    run_id = run.trace.run_id
+    report = await asyncio.to_thread(latest_run_report, run_id, *databases)
+    status = "KILLED_BY_USER" if exit_code == 130 else "FAILED" if exit_code else (
+        report["status"] if report else "COMPLETED"
+    )
+    return {"status": status, "run_id": run_id, "report": report, "exit_code": exit_code}
 
 
 app = create_app(incoming=Path("incoming_bills"))

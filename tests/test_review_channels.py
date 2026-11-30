@@ -12,7 +12,7 @@ from src.audit import Trace, read_events
 from src.ledger import Ledger
 from src.monitor import create_app
 from src.supervisor import RunSupervisor
-from src.telegram_bot import _result
+from src.telegram_report import render_report
 
 
 @pytest.fixture
@@ -34,7 +34,7 @@ def test_uploaded_review_is_visible_and_source_scoped(runner, tmp_path):
     with TestClient(app, base_url="http://localhost") as client:
         assert client.post("/run/upload?filename=water.txt", content=text).status_code == 202
         events = _events(client)
-        assert "GBP 13.50" in _result(events[:-1], 0)[0]
+        assert "GBP 13.50" in render_report(events[-1]["report"])
         live, uploaded = client.get("/controls").json()["pending"]
         assert live["source"] == "live" and uploaded["source"] == "upload" and live["id"] == uploaded["id"]
         assert client.post(f"/approvals/{uploaded['id']}/approve?source=upload").status_code == 200

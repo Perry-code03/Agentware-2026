@@ -10,9 +10,10 @@ CURRENCIES = {"₹": "INR", "$": "USD", "£": "GBP", "€": "EUR"}
 _CENT = Decimal("0.01")
 
 
-def labeled_money(text: str, label: str) -> tuple[Decimal, str] | None:
+def labeled_money(text: str, label: str, *, line_start: bool = False) -> tuple[Decimal, str] | None:
     amount = rf"(?:(?P<currency>{CURRENCY_CODE})\s*(?P<price>{AMOUNT})|(?P<after>{AMOUNT})\s*(?P<suffix>{CURRENCY_CODE}))"
-    match = re.search(rf"\b{label}[\s.:–-]*{amount}", text, re.I)
+    start = r"^[ \t]*" if line_start else r"\b"
+    match = re.search(rf"{start}{label}[\s.:–-]*{amount}", text, re.I | re.M)
     if not match:
         return None
     symbol = match["currency"] or match["suffix"]

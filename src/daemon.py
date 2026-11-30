@@ -7,6 +7,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from src.audit import last_event, read_events
+from src.google_auth import google_connected
 from src.policy import PolicyEngine
 from src.supervisor import Run, RunSupervisor
 from src.mock_mail import has_unseen_mock
@@ -17,7 +18,7 @@ _SUFFIXES = {".pdf", ".eml", ".txt", ".html", ".htm", ".csv", ".png", ".jpg", ".
 
 
 class BillDaemon:
-    def __init__(self, runner: RunSupervisor, incoming: Path, *, interval: float = 20) -> None:
+    def __init__(self, runner: RunSupervisor, incoming: Path | None, *, interval: float = 20) -> None:
         self.runner = runner
         self.incoming = incoming
         self.interval = interval
@@ -25,7 +26,6 @@ class BillDaemon:
         self.retries: dict[tuple[Path, tuple[int, int]], int] = {}
 
     async def watch(self, closing: asyncio.Event) -> None:
-        self.incoming.mkdir(parents=True, exist_ok=True)
         while not closing.is_set():
             started = time.monotonic()
             try:
@@ -41,6 +41,9 @@ class BillDaemon:
         return self.runner.paused
 
     def next_file(self) -> tuple[Path, tuple[int, int]] | None:
+        if self.incoming is None:
+            return None
+        self.incoming.mkdir(parents=True, exist_ok=True)
         candidates = []
         for path in self.incoming.iterdir():
             if path.suffix.lower() not in _SUFFIXES or path.is_symlink():
@@ -59,7 +62,11 @@ class BillDaemon:
     async def tick(self) -> None:
         if self.paused() or (self.runner.current and self.runner.current.active):
             return
-        candidate = self.next_file()
+        try:
+            candidate = self.next_file()
+        except OSError as error:
+            _LOG.warning("Drop folder unavailable: %s", type(error).__name__)
+            candidate = None
         if candidate:
             path, signature = candidate
             run = self.runner.start(path)
@@ -74,8 +81,9 @@ class BillDaemon:
                     self.attempted[path] = signature
             return
         mode = getattr(self.runner, "mail_source", None) or mail_mode()
-        if (mode == "gmail" and imap_configured()) or (mode == "mock" and has_unseen_mock()):
-            run = self.runner.start(background_poll=True)
+        if ((mode == "gmail" and imap_configured()) or (mode == "mock" and has_unseen_mock())
+                or (mode == "real" and google_connected())):
+            run = self.runner.start(background_poll=True, mail_source=mode)
             status = await asyncio.shield(run.task)
             if status not in (0, 130) and self.runner.visible is not run:
                 failure = last_event(run.trace.path)
@@ -87,7 +95,7 @@ class BillDaemon:
         if (stat.st_size, stat.st_mtime_ns) != signature or path.is_symlink():
             return
         PolicyEngine().check_action("archive_processed_bill")
-        processed = self.incoming / "processed"
+        processed = path.parent / "processed"
         processed.mkdir(exist_ok=True)
         if processed.is_symlink():
             raise OSError("The processed folder cannot be a symlink")

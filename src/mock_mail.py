@@ -49,15 +49,20 @@ def _headers(path: Path):
 
 
 def has_unseen_mock() -> bool:
+    from src.mock_scenarios import recover_mail
+
+    recover_mail()
     return any(not _marker(path).exists() for path in _messages("INBOX"))
 
 
 def fetch_unread_mock_emails(
     limit: int = MAX_EMAILS_PER_RUN, *, is_processed: Callable[[str], bool] | None = None,
 ) -> list[RawEmail]:
+    from src.mock_scenarios import recover_mail
     from src.watcher import parse_mailbox_email
 
     PolicyEngine().check_action("fetch_unread_bills_imap")
+    recover_mail()
     result = []
     for path in _messages("INBOX"):
         if len(result) >= min(limit, MAX_EMAILS_PER_RUN):
@@ -86,7 +91,7 @@ def sync_seen(is_processed: Callable[[str], bool]) -> None:
 def save_mock_draft(to_email: str, subject: str, body: str) -> Path:
     """Persist an already authorized and scrubbed draft."""
     message = EmailMessage(policy=policy.SMTP)
-    message["From"] = "billguard@example.invalid"
+    message["From"] = "billgate@example.invalid"
     message["To"] = to_email
     message["Subject"] = subject
     message.set_content(body)
@@ -94,20 +99,19 @@ def save_mock_draft(to_email: str, subject: str, body: str) -> Path:
 
 
 def inject_test_email(kind: str) -> tuple[Path, Path]:
-    from scripts.test_bill_generator import generate_bill
+    from src.mock_scenarios import enqueue
 
     PolicyEngine().check_action("inject_test_email")
-    message, content = generate_bill(kind)
-    filename = next(message.iter_attachments()).get_filename()
     with mailbox_lock:
-        pdf = write_file(mailbox("INBOX") / filename, content)
-        eml = write_file(pdf.with_suffix(".eml"), message.as_bytes())
-    return eml, pdf
+        return enqueue(kind)
 
 
-def list_mock_mail() -> dict[str, list[dict]]:
+def list_mock_mail() -> dict:
+    from src.mock_scenarios import progress
+
     with mailbox_lock:
-        return _list_mock_mail()
+        counters = progress()
+        return {**_list_mock_mail(), "progress": counters}
 
 
 def _list_mock_mail() -> dict[str, list[dict]]:

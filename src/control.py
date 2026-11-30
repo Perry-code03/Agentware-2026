@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from src.approval_worker import ApprovalInterrupted, resolve_approval
+from src.history_routes import archive_traces
 from src.ledger import Ledger
 from src.policy import PolicyViolation
 from src.preferences import BudgetRules
@@ -44,7 +45,7 @@ def control_routes(
     async def add_vendor(request: Request, selection: VendorSelection) -> dict:
         check_origin(request)
         if runner.resetting:
-            raise HTTPException(409, "BillGuard is clearing records")
+            raise HTTPException(409, "BillGate is clearing records")
         try:
             vendor = await asyncio.to_thread(allow_vendor, runner.db, runner.traces,
                                              selection.vendor, selection.support_email)
@@ -62,6 +63,7 @@ def control_routes(
         try:
             await asyncio.to_thread(_reset, runner)
             runner.current = runner.visible = None
+            runner.mail_trace = None
         except (OSError, ValueError):
             raise HTTPException(409, "Some local files could not be cleared. Close them and retry.") from None
         finally:
@@ -80,7 +82,7 @@ def control_routes(
         if request.app.state.closing.is_set():
             raise HTTPException(503, "The dashboard is shutting down")
         if runner.paused:
-            raise HTTPException(409, "Resume BillGuard before reviewing an item")
+            raise HTTPException(409, "Resume BillGate before reviewing an item")
         db = runner.upload_db if source == "upload" else runner.db
         if not db.is_file():
             raise HTTPException(404, "Approval item not found")
@@ -115,24 +117,38 @@ def _snapshot(runner: RunSupervisor) -> dict:
     pending = [{**item, "source": "live"} for item in pending]
     if runner.upload_db.exists():
         pending.extend({**item, "source": "upload"} for item in Ledger(runner.upload_db).preferences.pending())
+    bill_count, recent = _recent_bills(runner.db, runner.upload_db)
     return {
         "rules": rules.model_dump(), "pending": pending, "savings": savings,
-        "recent_bills": _recent_bills(runner.db, runner.upload_db),
+        "bill_count": bill_count, "recent_bills": recent,
         "paused": runner.paused,
     }
 
 
-def _recent_bills(*paths: Path) -> list[dict]:
+def _recent_bills(*paths: Path) -> tuple[int, list[dict]]:
     bills = []
-    for path in paths:
-        if not path.exists():
-            continue
-        with closing(sqlite3.connect(path)) as connection:
-            if not connection.execute("SELECT 1 FROM sqlite_master WHERE name='bills' AND type='table'").fetchone():
+    sources = []
+    with closing(sqlite3.connect(":memory:", uri=True)) as connection:
+        for index, path in enumerate(paths):
+            if not path.is_file():
                 continue
+            alias = f"ledger{index}"
+            connection.execute(f"ATTACH DATABASE ? AS {alias}", (path.resolve().as_uri() + "?mode=ro",))
+            if connection.execute(f"SELECT 1 FROM {alias}.sqlite_master WHERE name='bills' AND type='table'").fetchone():
+                sources.append(f"{alias}.bills")
+        if not sources:
+            return 0, []
+
+        # Count and page the same snapshot. Only IDs need to be read past the newest 30 rows per source.
+        connection.execute("BEGIN")
+        identifiers = " UNION ALL ".join(
+            f"SELECT message_id FROM {source} WHERE message_id NOT LIKE 'seed:%'" for source in sources
+        )
+        total, = connection.execute(f"SELECT COUNT(DISTINCT message_id) FROM ({identifiers})").fetchone()
+        for source in sources:
             rows = connection.execute(
                 "SELECT message_id, vendor, plan_name, amount, currency, billing_cycle, "
-                "anomaly_flag, created_at FROM bills WHERE message_id NOT LIKE 'seed:%' "
+                f"anomaly_flag, created_at FROM {source} WHERE message_id NOT LIKE 'seed:%' "
                 "ORDER BY created_at DESC, id DESC LIMIT 30"
             )
             bills.extend(
@@ -143,8 +159,8 @@ def _recent_bills(*paths: Path) -> list[dict]:
             )
     recent = {}
     for bill in sorted(bills, key=lambda row: row["created_at"], reverse=True):
-        recent.setdefault(bill.pop("message_id"), bill)
-    return list(recent.values())[:30]
+        recent.setdefault(bill["message_id"], bill)
+    return total, list(recent.values())[:30]
 
 
 def _rules(db: Path) -> BudgetRules:
@@ -152,9 +168,10 @@ def _rules(db: Path) -> BudgetRules:
 
 
 def _reset(runner: RunSupervisor) -> None:
-    Ledger(runner.db).reset_records(reminders=runner.reminders)
-    if runner.upload_db.is_file():
-        Ledger(runner.upload_db).reset_records(reminders=runner.reminders, clear_files=False)
+    with archive_traces(runner.traces):
+        Ledger(runner.db).reset_records(reminders=runner.reminders)
+        if runner.upload_db.is_file():
+            Ledger(runner.upload_db).reset_records(reminders=runner.reminders, clear_files=False)
 
 
 def _save_rules(db: Path, rules: BudgetRules) -> BudgetRules:

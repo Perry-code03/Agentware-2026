@@ -1,10 +1,11 @@
-"""Validated data passed between BillGuard components."""
+"""Validated data passed between BillGate components."""
 
 from datetime import date
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, field_validator
 
 
 class StrictRecord(BaseModel):
@@ -29,9 +30,12 @@ class RawEmail(StrictRecord):
 class BillRecord(StrictRecord):
     vendor: str = Field(min_length=1)
     plan_name: str | None = None
+    plan_features: str | None = None
+    city: str | None = None
     amount: float = Field(ge=0)
     currency: str = Field(default="INR", pattern=r"^[A-Z]{3}$")
     billing_cycle: str = Field(default="monthly", min_length=1)
+    invoice_date: date | None = None
     renewal_date: date | None = None
     is_free_trial: bool = False
     trial_end_date: date | None = None
@@ -45,8 +49,16 @@ class CompetitorPlan(StrictRecord):
     plan_name: str = Field(min_length=1)
     monthly_price: float = Field(ge=0)
     currency: str = Field(pattern=r"^[A-Z]{3}$")
-    url: HttpUrl
+    url: str
     source: Literal["keenable", "ddgs", "keenable_public", "sandbox_fallback"] | None = None
+
+    @field_validator("url")
+    @classmethod
+    def preserve_source_url(cls, value: str) -> str:
+        if any(character.isspace() for character in value) or not urlsplit(value).netloc:
+            raise ValueError("Expected an absolute plan URL")
+        TypeAdapter(HttpUrl).validate_python(value)
+        return value
 
 
 class PolicyDecision(StrictRecord):

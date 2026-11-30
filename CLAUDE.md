@@ -1,4 +1,4 @@
-# Coding Agent Instructions — BillGuard (Agentware 2026 · Track 2)
+# Coding Agent Instructions — BillGate (Agentware 2026 · Track 2)
 
 Read `SPEC.md`, `DESIGN.md`, and `SAFETY_SPEC.md` before writing any code.
 

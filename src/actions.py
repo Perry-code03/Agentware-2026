@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 
 from src.firewall import scrub_outbound_text
 from src.policy import GMAIL_DRAFTS, PolicyEngine, PolicyViolation
+from src.reminder_schedule import reminder_schedule, reminder_skipped
 from src.schemas import BillRecord
 from src.vendor_store import VendorStore, parse_vendor_contacts
 from src.watcher import imap_configured, imap_settings, mail_mode
@@ -45,7 +46,11 @@ def save_gmail_draft(
         raise PolicyViolation("VENDOR_RECIPIENT_MISMATCH")
     safe_subject, _ = scrub_outbound_text(subject)
     safe_body, _ = scrub_outbound_text(body)
-    if mail_mode() == "mock":
+    mode = mail_mode()
+    if mode == "real":
+        # OAuth drafts require a persisted approval and are handled by google_sync.
+        return False
+    if mode == "mock":
         from src.mock_mail import save_mock_draft
 
         save_mock_draft(to_email, safe_subject, safe_body)
@@ -87,21 +92,23 @@ def _fold_ics(line: str) -> str:
     return "\r\n".join([*folded, part])
 
 
-def create_ics_reminder(bill: BillRecord, *, directory: Path = Path("reminders")) -> Path | None:
-    """Create an all-day deadline event with an alarm 48 hours earlier."""
+def create_ics_reminder(
+    bill: BillRecord, *, directory: Path = Path("reminders"), online_alternative: bool = False,
+) -> Path | None:
+    """Create a deadline event with an alarm on the scheduled reminder date."""
     PolicyEngine().check_action("create_ics_reminder")
-    deadline = (bill.trial_end_date if bill.is_free_trial else None) or bill.renewal_date
-    if deadline is None:
+    if reminder_skipped(bill, online_alternative) or not (schedule := reminder_schedule(bill)):
         return None
-    label = "trial ends" if bill.is_free_trial and bill.trial_end_date else "renewal due"
-    token = sha256(f"{bill.vendor.casefold()}|{label}|{deadline}".encode()).hexdigest()[:24]
-    title = _escape_ics(f"{bill.vendor}: {label}")
+    deadline, day, summary = schedule
+    token = sha256(f"{bill.vendor.casefold()}|{bill.is_free_trial}|{deadline}|{day}".encode()).hexdigest()[:24]
+    title = _escape_ics(summary)
+    alarm = "-PT48H" if day != deadline else "PT0S"
     lines = [
-        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//BillGuard//Bill Reminders//EN",
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//BillGate//Bill Reminders//EN",
         "BEGIN:VEVENT", f"UID:{token}@billguard.local",
         f"DTSTAMP:{datetime.now(UTC):%Y%m%dT%H%M%SZ}",
         f"DTSTART;VALUE=DATE:{deadline:%Y%m%d}", f"SUMMARY:{title}",
-        "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT48H", f"DESCRIPTION:{title}",
+        "BEGIN:VALARM", "ACTION:DISPLAY", f"TRIGGER:{alarm}", f"DESCRIPTION:{title}",
         "END:VALARM", "END:VEVENT", "END:VCALENDAR",
     ]
     directory.mkdir(parents=True, exist_ok=True)
@@ -119,28 +126,20 @@ def create_ics_reminder(bill: BillRecord, *, directory: Path = Path("reminders")
 
 
 def send_webhook_alert(summary: str) -> bool:
-    """Send a scrubbed notification to the configured Discord or Telegram destination."""
+    """Send a scrubbed notification to the configured Discord destination."""
     PolicyEngine().check_action("send_webhook_alert")
     load_dotenv()
     safe_summary, _ = scrub_outbound_text(summary)
     discord = os.getenv("DISCORD_WEBHOOK_URL")
-    token, chat = os.getenv("TELEGRAM_BOT_TOKEN"), os.getenv("TELEGRAM_CHAT_ID")
-    if discord:
-        address = urlsplit(discord)
-        if (address.scheme != "https" or address.netloc not in {"discord.com", "discordapp.com"}
-                or not address.path.startswith("/api/webhooks/")):
-            raise ValueError("Invalid Discord webhook URL")
-        url = discord
-        payload = {"content": safe_summary[:2000], "allowed_mentions": {"parse": []}}
-    elif token and chat:
-        if not token.replace(":", "", 1).replace("_", "").replace("-", "").isalnum():
-            raise ValueError("Invalid Telegram bot token")
-        url = f"https://api.telegram.org/bot{token}/sendMessage"
-        payload = {"chat_id": chat, "text": safe_summary[:4096]}
-    else:
+    if not discord:
         return False
+    address = urlsplit(discord)
+    if (address.scheme != "https" or address.netloc not in {"discord.com", "discordapp.com"}
+            or not address.path.startswith("/api/webhooks/")):
+        raise ValueError("Invalid Discord webhook URL")
+    payload = {"content": safe_summary[:2000], "allowed_mentions": {"parse": []}}
     try:
-        response = httpx.post(url, json=payload, timeout=10)
+        response = httpx.post(discord, json=payload, timeout=10)
         response.raise_for_status()
     except httpx.HTTPError:
         raise RuntimeError("Webhook delivery failed") from None

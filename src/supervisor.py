@@ -13,6 +13,7 @@ from time import monotonic
 
 from src.audit import Trace, last_event, read_events
 from src.stop import pause_path, stopped
+from src.watcher import mail_mode
 from src.worker import worker_main as worker_main
 
 _POLL_INTERVAL = 0.025
@@ -28,6 +29,7 @@ class Run:
     trace: Trace
     stop: asyncio.Event = field(default_factory=asyncio.Event)
     task: asyncio.Task[int] | None = None
+    poll_source: str | None = None
 
     @property
     def active(self) -> bool:
@@ -50,6 +52,7 @@ class RunSupervisor:
         self.reminders = reminders
         self.kill_flag = kill_flag
         self.mail_source: str | None = None
+        self.mail_trace: Trace | None = None
         self.resetting = False
         self.current: Run | None = None
         self.visible: Run | None = None
@@ -70,6 +73,14 @@ class RunSupervisor:
     def paused(self) -> bool:
         return self.resetting or stopped(self.kill_flag)
 
+    def scan_inbox(self) -> Run:
+        current = self.current
+        if (current and current.active and current is not self.visible and not self.paused
+                and current.poll_source == (self.mail_source or mail_mode())):
+            self.visible = current
+            return current
+        return self.start()
+
     def start(
         self, path: Path | None = None, *, offline_extraction: bool = False,
         local_actions_only: bool = False, temporary: TemporaryDirectory | None = None,
@@ -77,13 +88,16 @@ class RunSupervisor:
         background_poll: bool = False, mail_source: str | None = None,
     ) -> Run:
         if self.paused:
-            raise RuntimeError("BillGuard is paused. Resume intake before starting a run.")
+            raise RuntimeError("BillGate is paused. Resume intake before starting a run.")
         if self.current is not None and self.current.active:
             raise RuntimeError("A watchdog run is already active")
-        run = Run(Trace(self.traces))
+        source = mail_source or self.mail_source
+        if background_poll and source is None:
+            source = mail_mode()
+        run = Run(Trace(self.traces), poll_source=source if background_poll else None)
         worker_args = {
             "path": str(path.resolve()) if path else None,
-            "mail_source": mail_source or self.mail_source,
+            "mail_source": source,
             "vendor_db": str(self.db.resolve()) if temporary and isolated_db and self.db.is_file() else None,
             "db": str((self.upload_db if temporary and isolated_db else self.db).resolve()),
             "trace_dir": str(self.traces.resolve()), "reminder_dir": str(self.reminders.resolve()),
@@ -169,7 +183,7 @@ class RunSupervisor:
     def _publish_if_found(self, run: Run, offset: int) -> int:
         while batch := read_events(run.trace.path, offset):
             offset = batch[-1][0]
-            if any(event.get("bill") or event["state"] == "BILL_BLOCKED" for _, event in batch):
+            if any(event.get("bill") or event["state"] in {"BILL_BLOCKED", "BILL_FAILED"} for _, event in batch):
                 self.visible = run
                 break
         return offset

@@ -1,8 +1,10 @@
 """Persist one report for each evaluated bill, including early exits."""
 
-from src.audit import read_events
+from src.audit import import_error_detail, read_events
+from src.egress import scrub_outbound_text
+from src.extraction import GeminiError
 from src.policy import PolicyViolation
-from src.reports import build_report, save_report
+from src.reports import build_report, report_json, save_report
 
 
 class BillBlocked(Exception):
@@ -37,9 +39,18 @@ def process_bill(agent, email, count, *, mailbox, repeated=False):
             return True
         except (Exception, KeyboardInterrupt) as error:
             killed = agent.is_stopped(error)
-            agent.ledger.record_disposition(email, redact_metadata=True)
+            model_failure = isinstance(error, GeminiError)
+            reason = type(error).__name__
+            if killed:
+                reason = "KILLED_BY_USER"
+            elif isinstance(error, ImportError):
+                reason = import_error_detail(error)
+            elif isinstance(error, (OSError, RuntimeError, ValueError)):
+                reason = scrub_outbound_text(str(error))[0] or reason
             persist(agent, email, before_tokens, before_cost, "BLOCKED" if killed else "FAILED",
-                    agent.stage, "KILLED_BY_USER" if killed else type(error).__name__)
+                    agent.stage, reason, retryable=mailbox and model_failure and error.retryable)
+            if mailbox and model_failure:
+                agent._event("BILL_FAILED", reason, blocked_stage=agent.stage)
             raise
         if handled:
             persist(agent, email, before_tokens, before_cost, "COMPLETED")
@@ -48,17 +59,17 @@ def process_bill(agent, email, count, *, mailbox, repeated=False):
         agent.active_bill = False
 
 
-def persist(agent, email, before_tokens, before_cost, status, stage=None, reason=None):
+def persist(agent, email, before_tokens, before_cost, status, stage=None, reason=None, *, retryable=False):
     bill = agent.current_bill
-    previous = agent.ledger.previous_bill_amount(bill, email.message_id) if bill else None
     model = next((event["llm_model"] for event in reversed(agent.report_events) if event.get("llm_model")), None)
     tokens = agent.extractor.tokens - before_tokens
     unknown = bool(bill and not agent.policy.is_vendor_allowed(bill.vendor))
     report = build_report(
-        bill, agent.current_flags, previous, agent.report_events, agent.trace,
+        bill, agent.current_flags, None, agent.report_events, agent.trace,
         status=status, blocked_stage=stage, blocked_reason=reason, llm_used=bool(model or tokens),
         llm_model=model or (agent.extractor.model if tokens else "None (Local Fallback)"),
         tokens_used=tokens, cost_usd=float(agent.extractor.cost - before_cost),
+        retryable=retryable,
         is_unknown_vendor=unknown, note="Unknown vendor: not yet on your allowlist." if unknown else None,
     )
     save_report(agent.ledger.path, email.message_id, agent.run_id, report, complete=status != "FAILED")
@@ -81,6 +92,7 @@ def persist_interrupted_bill(db, trace, stage):
         return
     try:
         with closing(sqlite3.connect(db, timeout=.1)) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
             if connection.execute("SELECT 1 FROM bill_reports WHERE message_id=? AND run_id=?",
                                   (identifier, trace.run_id)).fetchone():
                 return
@@ -103,6 +115,6 @@ def persist_interrupted_bill(db, trace, stage):
                                (identifier, None, None, current[-1]["utc_ts"]))
             connection.execute("DELETE FROM bill_followups WHERE message_id=?", (identifier,))
             connection.execute("INSERT OR REPLACE INTO bill_reports VALUES (?,?,?)",
-                               (identifier, trace.run_id, report.model_dump_json()))
+                               (identifier, trace.run_id, report_json(connection, identifier, report)))
     except (sqlite3.Error, ValueError):
         trace.append("REPORT_RECOVERY_FAILED", "Unable to persist the interrupted bill report")

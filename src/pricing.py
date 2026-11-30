@@ -4,32 +4,39 @@ import json
 import logging
 import os
 import re
+from collections.abc import Callable
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic, sleep
-from urllib.parse import urlsplit
 
 import httpx
 from dotenv import load_dotenv
-from pydantic import ValidationError
 
-from src.money import AMOUNT, parse_amount
+from src.audit import import_error_detail
 from src.policy import PolicyEngine
+from src.plan_comparison import PlanSearch, build_plan_search
+from src.plan_price_parser import live_plans as _live_plans
 from src.plan_comparison import annual_savings as annual_savings, bill_category as bill_category
 from src.plan_comparison import monthly_equivalent as monthly_equivalent, plan_offers as plan_offers
 from src.plan_comparison import summarize_plans as summarize_plans
-from src.schemas import CompetitorPlan
+from src.schemas import BillRecord, CompetitorPlan
 
 _LOG = logging.getLogger(__name__)
 _FALLBACK = Path(__file__).resolve().parents[1] / "data" / "fallback_plans.json"
 _DEADLINE = ContextVar("price_search_deadline", default=float("inf"))
-_CATEGORIES = {"broadband", "mobile", "streaming", "cloud storage", "energy", "utilities"}
-_MARKETS = {"INR": "India", "USD": "United States", "EUR": "Spain", "GBP": "United Kingdom"}
-_CURRENCY = {"INR": r"(?:\bINR\b|\bRs\.?|₹)", "USD": r"(?:\bUSD\b|US\$|\$)",
-             "GBP": r"(?:\bGBP\b|£)", "EUR": r"(?:\bEUR\b|€)"}
-_MONTH = r"(?:\s*(?:/|per\s+|a\s+|for\s+(?:1\s+)?|each\s+)\s*(?:month|mo|m)\b|\s+monthly\b)"
-_PREFIX_MONTH = r"\bmonthly\s+(?:(?:plan|rental|price|fee|cost)\s*)?[:–-]?\s*"
+_CHECK_KILL: ContextVar[Callable[[], None]] = ContextVar("price_search_check_kill", default=lambda: None)
+
+
+def compare_plans(lookup, search: PlanSearch, check_kill: Callable[[], None]) -> list[CompetitorPlan]:
+    token = _CHECK_KILL.set(check_kill)
+    try:
+        check_kill()
+        plans = lookup(search)
+        check_kill()
+        return plans
+    finally:
+        _CHECK_KILL.reset(token)
 
 
 def _keenable(query: str, key: str | None) -> list[dict]:
@@ -38,8 +45,9 @@ def _keenable(query: str, key: str | None) -> list[dict]:
         headers = {"X-API-Key": key}
     else:
         endpoint += "/public"
-        headers = {"X-Keenable-Title": "BillGuard"}
+        headers = {"X-Keenable-Title": "BillGate"}
     for attempt in range(3):
+        _CHECK_KILL.get()()
         remaining = _DEADLINE.get() - monotonic()
         if remaining <= 0:
             break
@@ -50,6 +58,7 @@ def _keenable(query: str, key: str | None) -> list[dict]:
                 json={"query": query, "max_results": 12, "snippet_max_length": 1200,
                       "mode": "realtime"}, timeout=min(remaining, 3),
             )
+            _CHECK_KILL.get()()
             response.raise_for_status()
             rows = response.json().get("results")
             return rows if isinstance(rows, list) else []
@@ -73,6 +82,7 @@ def _keenable(query: str, key: str | None) -> list[dict]:
 
 
 def _ddgs(query: str) -> list[dict]:
+    _CHECK_KILL.get()()
     PolicyEngine().check_action("find_cheaper_plans")
     remaining = _DEADLINE.get() - monotonic()
     if remaining <= 0:
@@ -80,55 +90,17 @@ def _ddgs(query: str) -> list[dict]:
     try:
         from ddgs import DDGS
         from ddgs.exceptions import DDGSException
-    except ImportError as error:
-        _LOG.warning("DDGS search unavailable (%s)", type(error).__name__)
-        return []
-    try:
-        return DDGS(timeout=min(remaining, 2)).text(query, max_results=12, backend="duckduckgo")
-    except (DDGSException, OSError) as error:
-        _LOG.warning("DDGS search unavailable (%s)", type(error).__name__)
-        return []
 
-
-def _live_plans(rows: list[dict], currency: str, source: str) -> list[CompetitorPlan]:
-    money = _CURRENCY.get(currency, rf"\b{re.escape(currency)}\b")
-    amount = rf"(?P<price>{AMOUNT})(?![\d.,])"
-    after = re.compile(rf"{money}\s*{amount}(?:\s*\+\s*(?:GST|tax))?{_MONTH}", re.I)
-    suffix = re.compile(rf"{amount}\s*{money}(?:{_MONTH}|/mes\b|\s+al\s+mes\b)", re.I)
-    before = re.compile(rf"{_PREFIX_MONTH}{money}\s*{amount}", re.I)
-    plans = []
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        url = row.get("url") or row.get("href") or ""
-        if not isinstance(url, str):
-            continue
         try:
-            address = urlsplit(url)
-            if address.scheme != "https" or not address.hostname or address.username:
-                continue
-            title = str(row.get("title") or address.hostname)
-            snippet = row.get("snippet") or row.get("body") or ""
-            text = f"{title} | {snippet}"
-            matches = sorted(
-                [*after.finditer(text), *before.finditer(text), *suffix.finditer(text)], key=lambda match: match.start()
-            )
-            for match in matches:
-                before_price = text[max(0, match.start() - 30):match.start()]
-                after_price = text[match.end():match.end() + 35]
-                if re.search(r"\b(?:worth|installation fee|deposit)\s*$", before_price, re.I):
-                    continue
-                if re.match(r"\s*(?:/|for\s+)(?:\d+\s*)?(?:year|days)", after_price, re.I):
-                    continue
-                plans.append(CompetitorPlan(
-                    provider=address.hostname.removeprefix("www."), plan_name=title,
-                    monthly_price=parse_amount(match["price"]),
-                    currency=currency, url=url, source=source,
-                ))
-                break
-        except (ValidationError, ValueError):
-            continue
-    return plans
+            rows = DDGS(timeout=min(remaining, 2)).text(query, max_results=12, backend="duckduckgo")
+            _CHECK_KILL.get()()
+            return rows
+        except (DDGSException, OSError) as error:
+            _LOG.warning("DDGS search unavailable (%s)", type(error).__name__)
+    except ImportError as error:
+        # DDGS also imports its native dependencies lazily when instantiated.
+        _LOG.warning("DDGS search unavailable (%s)", import_error_detail(error))
+    return []
 
 
 def _cheaper(plans: list[CompetitorPlan], vendor: str, price: float) -> list[CompetitorPlan]:
@@ -139,59 +111,60 @@ def _cheaper(plans: list[CompetitorPlan], vendor: str, price: float) -> list[Com
         title = re.sub(r"[^a-z0-9]", "", plan.plan_name.casefold())
         if normalized_vendor and (normalized_vendor in provider or normalized_vendor in title):
             continue
-        if 0 < plan.monthly_price < price:
+        if 0 <= plan.monthly_price < price:
             results.setdefault((plan.provider, plan.monthly_price), plan)
-    return list(results.values())[:5]
+    return list(results.values())[:3]
+
+
+def _search_parameters(
+    search: PlanSearch | str, category: str | None, current_price: float, currency: str,
+) -> PlanSearch:
+    if isinstance(search, PlanSearch):
+        return search
+    bill = BillRecord(vendor=search, amount=current_price, currency=currency.upper())
+    return build_plan_search(bill, category=category)
 
 
 def find_cheaper_plans(
-    vendor: str, category: str, current_price: float, currency: str
+    vendor: PlanSearch | str, category: str | None = None, current_price: float = 0, currency: str = "INR",
 ) -> list[CompetitorPlan]:
+    PolicyEngine().check_action("find_cheaper_plans")
+    load_dotenv()
+    search = _search_parameters(vendor, category, current_price, currency)
+    monthly = search.current_monthly
+    if not monthly or monthly <= 0:
+        return []
     token = _DEADLINE.set(monotonic() + 4)
     try:
-        return _search_plans(vendor, category, current_price, currency)
+        queries = search.queries(datetime.now(UTC).year)
+        key = os.getenv("KEENABLE_API_KEY", "").strip()
+        if key:
+            live = [plan for query in queries
+                    for plan in _live_plans(_keenable(query, key), search.currency, "keenable")]
+            if result := _cheaper(live, search.vendor, monthly):
+                return result
+        live = [plan for query in queries for plan in _live_plans(_ddgs(query), search.currency, "ddgs")]
+        if result := _cheaper(live, search.vendor, monthly):
+            return result
+        if not key:
+            live = [plan for query in queries
+                    for plan in _live_plans(_keenable(query, None), search.currency, "keenable_public")]
+        return _cheaper(live, search.vendor, monthly)
     finally:
         _DEADLINE.reset(token)
 
 
-def _search_plans(vendor: str, category: str, current_price: float, currency: str) -> list[CompetitorPlan]:
+def fallback_plans(
+    vendor: PlanSearch | str, category: str | None = None, current_price: float = 0, currency: str = "INR",
+) -> list[CompetitorPlan]:
     PolicyEngine().check_action("find_cheaper_plans")
-    load_dotenv()
-    category = category.casefold()
-    currency = currency.upper()
-    if category not in _CATEGORIES or not re.fullmatch(r"[A-Z]{3}", currency):
-        return []
-    market = _MARKETS.get(currency, "")
-    query = f"{category} monthly plan price {currency} {market} {datetime.now(UTC).year}"
-    key = os.getenv("KEENABLE_API_KEY")
-    live = _live_plans(_keenable(query, key), currency, "keenable") if key else []
-    if live and (_cheaper(live, vendor, current_price) or currency == "INR"):
-        return _cheaper(live, vendor, current_price)
-    for search in (query, f"{market} {category} plans price per month official provider"):
-        live.extend(_live_plans(_ddgs(search), currency, "ddgs"))
-        if _cheaper(live, vendor, current_price):
-            return _cheaper(live, vendor, current_price)
-    if not key and not live:
-        if category == "broadband" and currency == "INR":
-            for domain in ("jio.com", "airtel.in"):
-                official = f"India fibre broadband plans price per month site:{domain}"
-                rows = _keenable(official, None)
-                live.extend(_live_plans(rows, currency, "keenable_public"))
-        if not live:
-            live = _live_plans(_keenable(query, None), currency, "keenable_public")
-    if live and currency == "INR":
-        return _cheaper(live, vendor, current_price)
-    if options := _cheaper(live, vendor, current_price):
-        return options
-    _LOG.warning("No monthly price found in live results; source=sandbox_fallback")
-    return fallback_plans(vendor, category, current_price, currency)
-
-
-def fallback_plans(vendor: str, category: str, current_price: float, currency: str) -> list[CompetitorPlan]:
-    PolicyEngine().check_action("find_cheaper_plans")
-    rows = json.loads(_FALLBACK.read_text(encoding="utf-8"))["categories"].get(category.casefold(), [])
+    search = _search_parameters(vendor, category, current_price, currency)
+    fallback_category = {
+        "fiber broadband": "broadband", "mobile postpaid": "mobile", "mobile prepaid": "mobile",
+    }.get(search.category, search.category.casefold())
+    rows = json.loads(_FALLBACK.read_text(encoding="utf-8"))["categories"].get(fallback_category, [])
     fallback = [
         CompetitorPlan.model_validate({**row, "source": "sandbox_fallback"})
-        for row in rows if row["currency"] == currency.upper()
+        for row in rows if row["currency"] == search.currency
     ]
-    return _cheaper(fallback, vendor, current_price)
+    return _cheaper(fallback, search.vendor, search.current_monthly or 0)

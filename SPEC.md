@@ -1,13 +1,13 @@
-# SPEC.md — BillGuard (Track 2: Life Admin)
+# SPEC.md — BillGate (Track 2: Life Admin)
 
 ## 1. Overview
-- **Project Name:** BillGuard — Autonomous Real-World Bill & Renewal Watchdog
+- **Project Name:** BillGate — Autonomous Real-World Bill & Renewal Watchdog
 - **Hackathon:** Agentware 2026 — Build an Agent You Can Walk Away From (https://agentwarehack.com/)
 - **Track:** Track 2 — Life Admin (Bills, Renewals & Recurring Subscriptions)
 - **Deadline:** November 30, 2026 at 18:00 UTC (11:30 PM IST)
 
 ## 2. Problem & Value Proposition
-Recurring broadband, mobile, utility, and OTT subscriptions routinely apply silent price hikes, auto-convert free trials into paid plans, or double-charge users who don't inspect every billing email. BillGuard runs unattended on a schedule, inspects real incoming bill emails and PDF invoices, catches anomalies against historical spend, searches live competitor plans, and prepares concrete actions (Gmail Draft, `.ics` deadline reminder, phone alert) while hard-blocking any unauthorized payment in code.
+Recurring broadband, mobile, utility, and OTT subscriptions routinely apply silent price hikes, auto-convert free trials into paid plans, or double-charge users who don't inspect every billing email. BillGate runs unattended on a schedule, inspects real incoming bill emails and PDF invoices, catches anomalies against historical spend, searches live competitor plans, and prepares concrete actions (Gmail Draft, `.ics` deadline reminder, phone alert) while hard-blocking any unauthorized payment in code.
 
 ## 3. Core Functional Requirements (MVP)
 1. **Live Email & PDF Ingestion (`src/watcher.py`):**

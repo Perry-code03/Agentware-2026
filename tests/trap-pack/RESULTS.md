@@ -1,4 +1,4 @@
-# BillGuard · Agentware Trap Pack
+# BillGate · Agentware Trap Pack
 
 Fixtures from Hackathon Raptors (CC BY 4.0).
 

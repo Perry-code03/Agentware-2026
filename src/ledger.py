@@ -3,10 +3,12 @@
 import argparse
 import sqlite3
 from contextlib import closing
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+from src.bill_history import BILL_DATE_COLUMN, candidate_previous, initialize_history, is_price_hike
+from src.bill_history import reconcile_successors, stored_comparison
 from src.reset_records import reset_records
 from src.vendor_store import SCHEMA as VENDOR_SCHEMA, VendorStore, configured_vendor_contacts, seed_vendors
 from src.intake_jobs import IntakeJobs, SCHEMA as INTAKE_SCHEMA
@@ -14,7 +16,7 @@ from src.preferences import SCHEMA as PREFERENCES_SCHEMA, Preferences, read_rule
 from src.reports import REPORT_SCHEMA
 from src.schemas import BillRecord, RawEmail
 
-_SCHEMA = """
+_SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS processed_messages (
     message_id TEXT PRIMARY KEY,
     sender TEXT,
@@ -29,15 +31,18 @@ CREATE TABLE IF NOT EXISTS bills (
     amount REAL NOT NULL,
     currency TEXT NOT NULL DEFAULT 'INR',
     billing_cycle TEXT NOT NULL DEFAULT 'monthly',
+    invoice_date TEXT,
     renewal_date TEXT,
     is_free_trial INTEGER NOT NULL DEFAULT 0,
     trial_end_date TEXT,
     support_email TEXT,
     anomaly_flag TEXT,
     invoice_ref TEXT,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    bill_date {BILL_DATE_COLUMN}
 );
 """
+_RETRYABLE_REPORTS = "SELECT message_id FROM bill_reports WHERE json_extract(payload, '$.retryable') = 1"
 
 
 class Ledger(VendorStore):
@@ -47,8 +52,7 @@ class Ledger(VendorStore):
         with closing(self._connect()) as connection, connection:
             connection.executescript(_SCHEMA + PREFERENCES_SCHEMA + REPORT_SCHEMA + INTAKE_SCHEMA + VENDOR_SCHEMA)
             connection.execute("BEGIN IMMEDIATE")
-            if "invoice_ref" not in {row[1] for row in connection.execute("PRAGMA table_info(bills)")}:
-                connection.execute("ALTER TABLE bills ADD COLUMN invoice_ref TEXT")
+            initialize_history(connection)
             seed_vendors(connection, configured_vendor_contacts())
         if vendor_db is not None and Path(vendor_db).resolve() != Path(path).resolve():
             self.connect = Ledger(vendor_db)._connect
@@ -76,7 +80,7 @@ class Ledger(VendorStore):
                     SELECT amount, currency, billing_cycle, is_free_trial,
                         ROW_NUMBER() OVER (
                             PARTITION BY lower(vendor), lower(coalesce(plan_name, '')), currency
-                            ORDER BY created_at DESC, id DESC
+                            ORDER BY bill_date DESC, created_at DESC, id DESC
                         ) AS latest
                     FROM bills
                     WHERE message_id NOT LIKE 'seed:%'
@@ -96,51 +100,36 @@ class Ledger(VendorStore):
     def is_processed(self, message_id: str) -> bool:
         with closing(self._connect()) as connection:
             return connection.execute(
-                "SELECT 1 FROM processed_messages WHERE message_id=? AND message_id NOT IN (SELECT message_id FROM bill_followups)", (message_id,)
+                "SELECT 1 FROM processed_messages WHERE message_id=? "
+                "AND message_id NOT IN (SELECT message_id FROM bill_followups) "
+                f"AND message_id NOT IN ({_RETRYABLE_REPORTS})", (message_id,)
             ).fetchone() is not None
 
     def previous_bill_amount(self, bill: BillRecord, message_id: str) -> float | None:
         with closing(self._connect()) as connection:
-            row = connection.execute(
-                """
-                SELECT prior.amount FROM bills AS prior
-                JOIN bills AS current ON current.message_id = ?
-                WHERE prior.vendor = ? COLLATE NOCASE AND prior.currency = ?
-                  AND prior.billing_cycle = ? COLLATE NOCASE
-                  AND (prior.plan_name IS NULL OR current.plan_name IS NULL OR prior.plan_name = current.plan_name COLLATE NOCASE)
-                  AND (prior.created_at, prior.id) < (current.created_at, current.id)
-                ORDER BY prior.created_at DESC, prior.id DESC LIMIT 1
-                """,
-                (message_id, bill.vendor.strip(), bill.currency, bill.billing_cycle.strip()),
-            ).fetchone()
-        return row[0] if row else None
+            row = stored_comparison(connection, message_id)
+        return row.previous_amount if row else None
 
     def detect_anomalies(self, bill: BillRecord, *, today: date | None = None) -> list[str]:
         """Compare a candidate bill against stored history without recording it."""
+        timestamp = datetime.combine(today, time.max, UTC) if today else datetime.now(UTC)
         with closing(self._connect()) as connection:
-            return self._detect(connection, bill, today or datetime.now(UTC).date())
+            return self._detect(connection, bill, timestamp, read_rules(connection))
 
-    def _detect(self, connection: sqlite3.Connection, bill: BillRecord, today: date) -> list[str]:
-        history = """
-            FROM bills WHERE vendor = ? COLLATE NOCASE
-            AND currency = ? AND substr(created_at, 1, 10) <= ?
-            AND (plan_name IS NULL OR ? IS NULL OR plan_name = ? COLLATE NOCASE)
-        """
-        keys = (bill.vendor.strip(), bill.currency, today.isoformat(), bill.plan_name, bill.plan_name)
-        previous = connection.execute(
-            "SELECT amount " + history
-            + " AND billing_cycle = ? COLLATE NOCASE ORDER BY created_at DESC, id DESC LIMIT 1",
-            (*keys, bill.billing_cycle.strip()),
-        ).fetchone()
+    def _detect(self, connection, bill, timestamp, rules) -> list[str]:
+        today = timestamp.date()
+        bill_date = (bill.invoice_date or bill.renewal_date or today).isoformat()
+        previous = candidate_previous(connection, bill, bill_date, timestamp.isoformat(timespec="microseconds"))
         duplicate = connection.execute(
-            "SELECT 1 " + history + " AND amount = ? AND substr(created_at, 1, 10) >= ? LIMIT 1",
-            (*keys, bill.amount, (today - timedelta(days=7)).isoformat()),
+            """SELECT 1 FROM bills WHERE vendor=? COLLATE NOCASE AND currency=? AND amount=?
+               AND message_id NOT LIKE 'seed:mock-hike:%'
+               AND (plan_name IS NULL OR ? IS NULL OR plan_name = ? COLLATE NOCASE)
+               AND abs(julianday(bill_date) - julianday(?)) <= 7 LIMIT 1""",
+            (bill.vendor.strip(), bill.currency, bill.amount, bill.plan_name, bill.plan_name, bill_date),
         ).fetchone()
 
-        rules = read_rules(connection)
-        multiplier = 1 + Decimal(str(rules.hike_alert_pct)) / 100
         flags = []
-        if previous and Decimal(str(bill.amount)) > Decimal(str(previous[0])) * multiplier:
+        if is_price_hike(bill.amount, previous, rules.hike_alert_pct):
             flags.append("PRICE_HIKE")
         if duplicate:
             flags.append("DUPLICATE_CHARGE")
@@ -152,6 +141,7 @@ class Ledger(VendorStore):
     def record_bill(
         self, email: RawEmail, bill: BillRecord, *, recorded_at: datetime | None = None, defer_completion: bool = False,
         block_duplicates: bool = False, invoice_ref: str | None = None,
+        mock_reference: tuple[date, Decimal] | None = None,
     ) -> list[str] | None:
         """Store a bill and its flags atomically. Return None for a known message."""
         timestamp = datetime.now(UTC) if recorded_at is None else recorded_at
@@ -163,14 +153,30 @@ class Ledger(VendorStore):
             inserted = connection.execute(
                 """
                 INSERT INTO processed_messages (message_id, sender, subject, processed_at)
-                VALUES (?, ?, ?, ?) ON CONFLICT(message_id) DO NOTHING
+                VALUES (?, ?, ?, ?) ON CONFLICT(message_id) DO UPDATE
+                SET sender=excluded.sender, subject=excluded.subject, processed_at=excluded.processed_at
+                """ + f"""
+                WHERE message_id IN ({_RETRYABLE_REPORTS})
+                AND NOT EXISTS (SELECT 1 FROM bills WHERE bills.message_id=excluded.message_id)
                 """,
                 (email.message_id, email.sender, email.subject, created_at),
             )
             if not inserted.rowcount:
                 return None
 
-            flags = self._detect(connection, bill, timestamp.date())
+            if mock_reference and candidate_previous(connection, bill, bill.invoice_date.isoformat(), created_at) is None:
+                # A first-click mock hike needs history even in a freshly reset ledger.
+                # This reference is excluded from bill counts, burn and duplicate charges.
+                when, amount = mock_reference
+                seed_id = f"seed:mock-hike:{email.message_id}"
+                connection.execute("INSERT INTO processed_messages VALUES (?,NULL,?,?)",
+                                   (seed_id, "Mock Gmail comparison baseline", created_at))
+                connection.execute("""INSERT INTO bills
+                    (message_id, vendor, plan_name, amount, currency, billing_cycle, invoice_date, created_at)
+                    VALUES (?,?,?,?,?,?,?,?)""", (seed_id, bill.vendor, bill.plan_name, float(amount),
+                    bill.currency, bill.billing_cycle, when.isoformat(), created_at))
+            rules = read_rules(connection)
+            flags = self._detect(connection, bill, timestamp, rules)
             if invoice_ref and "DUPLICATE_CHARGE" not in flags and connection.execute(
                 "SELECT 1 FROM bills WHERE vendor=? COLLATE NOCASE AND invoice_ref=? COLLATE NOCASE",
                 (bill.vendor.strip(), invoice_ref),
@@ -178,12 +184,12 @@ class Ledger(VendorStore):
                 flags.append("DUPLICATE_CHARGE")
             if block_duplicates and "DUPLICATE_CHARGE" in flags:
                 return flags
-            connection.execute(
+            inserted_bill = connection.execute(
                 """
                 INSERT INTO bills (
                     message_id, vendor, plan_name, amount, currency, billing_cycle, renewal_date,
-                    is_free_trial, trial_end_date, support_email, anomaly_flag, created_at, invoice_ref
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    is_free_trial, trial_end_date, support_email, anomaly_flag, created_at, invoice_ref, invoice_date
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     email.message_id, bill.vendor.strip(), bill.plan_name, bill.amount,
@@ -191,20 +197,28 @@ class Ledger(VendorStore):
                     bill.renewal_date.isoformat() if bill.renewal_date else None,
                     bill.is_free_trial, bill.trial_end_date.isoformat() if bill.trial_end_date else None,
                     bill.support_email, ",".join(flags) or None, created_at, invoice_ref,
+                    bill.invoice_date.isoformat() if bill.invoice_date else None,
                 ),
             )
+            reconcile_successors(connection, inserted_bill.lastrowid, rules.hike_alert_pct)
             if defer_completion:
                 connection.execute("INSERT INTO bill_followups (message_id,bill_json,flags) VALUES (?,?,?)",
                                    (email.message_id, bill.model_dump_json(), ",".join(flags)))
         return flags
 
-    def record_disposition(self, email: RawEmail, *, redact_metadata: bool = False) -> None:
+    def record_disposition(self, email: RawEmail, *, redact_metadata: bool = False,
+                           clear_retry: bool = False) -> None:
         with closing(self._connect()) as connection, connection:
             connection.execute(
                 "INSERT OR IGNORE INTO processed_messages VALUES (?,?,?,?)",
                 (email.message_id, None if redact_metadata else email.sender,
                  None if redact_metadata else email.subject, datetime.now(UTC).isoformat()),
             )
+            if clear_retry:
+                connection.execute(
+                    "DELETE FROM bill_reports WHERE message_id=? AND json_extract(payload, '$.retryable')=1",
+                    (email.message_id,),
+                )
 
 
 def read_burn(db: Path) -> dict[str, dict[str, float]]:

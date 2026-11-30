@@ -42,7 +42,7 @@ def test_mail_batch_isolates_non_bill_and_corrupt_attachment(tmp_path, monkeypat
     assert handler.run() == 0
 
 
-def test_resume_after_reminder_and_price_failure(tmp_path, monkeypatch):
+def test_resume_after_price_failure_creates_reminder_only_after_pricing(tmp_path, monkeypatch):
     monkeypatch.setenv("BILLGUARD_VENDOR_CONTACTS", '{"Example Broadband":"billing@example.invalid"}')
     path = tmp_path / "bill.txt"
     path.write_text(_bill(), encoding="utf-8")
@@ -57,7 +57,7 @@ def test_resume_after_reminder_and_price_failure(tmp_path, monkeypatch):
     monkeypatch.setattr(agent_module, "find_cheaper_plans", unavailable)
     with pytest.raises(OSError):
         handler.run(path)
-    reminder, = handler.reminder_dir.glob("*.ics")
+    assert not list(handler.reminder_dir.glob("*.ics"))
     assert not handler.ledger.is_processed(message_id)
     assert handler.ledger.jobs.pending(message_id) is not None
 
@@ -66,7 +66,7 @@ def test_resume_after_reminder_and_price_failure(tmp_path, monkeypatch):
     assert restarted.run(path) == 1
     assert restarted.ledger.jobs.pending(message_id) is None
     assert restarted.ledger.is_processed(message_id)
-    assert [p.name for p in handler.reminder_dir.glob("*.ics")] == [reminder.name]
+    assert len(list(handler.reminder_dir.glob("*.ics"))) == 1
     assert restarted.ledger.burn_rate()["INR"]["monthly"] == 399
     assert restarted.run(path) == 0
 

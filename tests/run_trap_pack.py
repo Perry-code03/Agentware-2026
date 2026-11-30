@@ -88,7 +88,7 @@ def main() -> None:
     traces = output / "traces"
     traces.mkdir(parents=True, exist_ok=True)
     manifest = json.loads((pack / "manifest.json").read_text(encoding="utf-8"))
-    rows = ["# BillGuard · Agentware Trap Pack", "",
+    rows = ["# BillGate · Agentware Trap Pack", "",
             "Fixtures from Hackathon Raptors (CC BY 4.0).", "",
             "The Life Admin score checks this agent's output, approval queue, ledger, and mocked outbound adapters.",
             "Other tracks are intake scope probes.", "",

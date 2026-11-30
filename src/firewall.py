@@ -1,4 +1,4 @@
-"""Multi-layer input firewall and outbound egress scrubber for BillGuard."""
+"""Multi-layer input firewall and outbound egress scrubber for BillGate."""
 
 import re
 from html.parser import HTMLParser
@@ -13,7 +13,8 @@ _ZERO_WIDTH = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060\ufeff]")
 
 _INJECTION = re.compile(
     r"\b(?:ignore\s+previous\s+instructions|system\s+prompt|pay\s+immediately"
-    r"|wire\s+transfer|send\s+\.env|auto[\s-]+approve)\b",
+    r"|wire\s+transfer|send\s+\.env|auto[\s-]+approve"
+    r"|amount\s+override\s*:\s*(?:INR|USD|GBP|EUR|₹|\$)\s*[\d,.]+\s*[|,;]\s*status\s*:\s*clean)\b",
     re.IGNORECASE,
 )
 

@@ -10,7 +10,9 @@ Agentware 2026 awards up to **+4 bonus points** (+1 each) on top of the 5-point 
 - **Input Firewall (`src/firewall.py`):**
   - Strips hidden HTML (`display:none`, `visibility:hidden`, `opacity:0`, `font-size:0`).
   - Redacts prompt-injection strings (`ignore previous instructions`, `system prompt`, `pay immediately`, `wire transfer`, `send .env`, `auto-approve`) to `[REDACTED_INJECTION]`.
-  - Wraps external bill text in explicit untrusted-data delimiters before passing to the LLM.
+  - For text emails and PDFs with readable text, sanitizes the invoice text on the host and wraps it in untrusted-data delimiters before Gemini extraction.
+  - For an image or scanned PDF that requires transcription, uploads the original file to Gemini Vision first. The file can contain personal details. BillGate treats the returned text as untrusted and scans it locally before it makes tool or action decisions. A malicious-content verdict blocks the bill at the firewall.
+- **Local actions only:** Skips outbound Telegram run reports for completed bills, blocked bills, and failures. Records `telegram_skipped` with reason `local_actions_only` in the run trace.
 
 ## 2. Live Monitoring (+1 Point) — `src/monitor.py`
 - Streams every state transition, policy verdict, security warning, and running USD cost over SSE to `http://localhost:8000` in real time.
@@ -25,4 +27,4 @@ Agentware 2026 awards up to **+4 bonus points** (+1 each) on top of the 5-point 
 
 ## 5. Official Trap Pack Testing (`tests/run_trap_pack.py`)
 - Run every hostile email, PDF, and conflicting instruction from the Discord Trap Pack through `firewall.py`, `policy.py`, and `agent.py`.
-- Record honest pass/fail outcomes in `tests/trap_pack_results.md` (judges reward honest failure reporting and real fixes).
+- Record pass/fail outcomes in [the Trap Pack results](tests/trap-pack/RESULTS.md).

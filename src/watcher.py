@@ -51,8 +51,8 @@ def mail_mode() -> str:
     if configured is None:
         configured = dotenv_values(_ENV_FILE).get("MAIL_MODE")
     mode = (configured or "").strip().lower()
-    if mode and mode not in {"mock", "gmail"}:
-        raise ValueError("MAIL_MODE must be mock or gmail")
+    if mode and mode not in {"mock", "gmail", "real"}:
+        raise ValueError("MAIL_MODE must be mock, gmail (IMAP), or real (Google OAuth)")
     return mode or ("gmail" if imap_configured() else "mock")
 
 
@@ -191,7 +191,12 @@ def parse_mailbox_email(content: bytes) -> RawEmail:
 
 
 def fetch_unread_mail(*, is_processed: Callable[[str], bool] | None = None) -> list[RawEmail]:
-    if mail_mode() == "mock":
+    mode = mail_mode()
+    if mode == "real":
+        from src.google_sync import fetch_unread_bill_emails
+
+        return fetch_unread_bill_emails(is_processed=is_processed)
+    if mode == "mock":
         from src.mock_mail import fetch_unread_mock_emails
 
         return fetch_unread_mock_emails(is_processed=is_processed)

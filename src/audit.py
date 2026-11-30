@@ -1,4 +1,4 @@
-"""Write, hash-chain, verify, and replay BillGuard's append-only JSONL audit trail."""
+"""Write, hash-chain, verify, and replay BillGate's append-only JSONL audit trail."""
 
 import argparse
 import json
@@ -8,7 +8,14 @@ from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
 
+from src.egress import scrub_outbound_text
+
 _GENESIS_HASH = "0" * 64
+
+
+def import_error_detail(error: ImportError) -> str:
+    message, _ = scrub_outbound_text(str(error))
+    return f"{type(error).__name__}: {message}" if message else type(error).__name__
 
 
 def _entry_digest(entry: dict) -> str:
@@ -65,10 +72,12 @@ def _lock_append(file) -> None:
 
 def read_events(path: Path, offset: int = 0, limit: int = 200) -> list[tuple[int, dict]]:
     """Read complete records and return byte offsets for resumable streaming."""
-    if not path.exists():
+    try:
+        file = path.open("rb")
+    except FileNotFoundError:
         return []
     events = []
-    with path.open("rb") as file:
+    with file:
         file.seek(offset)
         for _ in range(limit):
             line = file.readline()

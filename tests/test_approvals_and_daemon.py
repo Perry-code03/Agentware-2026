@@ -6,6 +6,7 @@ import os
 import socket
 from email import policy
 from email.parser import BytesParser
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from time import monotonic, sleep
@@ -86,6 +87,55 @@ def _old_file(path: Path, text: str):
     os.utime(path, (100, 100))
 
 
+@pytest.mark.parametrize("unavailable_folder", [False, True], ids=["factory", "unavailable-drop-folder"])
+def test_factory_picks_up_new_real_gmail_bill_without_manual_run(tmp_path, monkeypatch, unavailable_folder):
+    from src import daemon, monitor, supervisor
+
+    monkeypatch.setenv("MAIL_MODE", "real")
+    monkeypatch.setattr(daemon, "google_connected", lambda: True)
+    monkeypatch.setattr(monitor, "BillDaemon", partial(BillDaemon, interval=.2))
+    # Substitute the Gmail mailbox in the child process, keeping the real worker and ledger.
+    fake_gmail = """
+from pathlib import Path
+from src import google_auth, google_sync
+from src.watcher import parse_mailbox_email
+google_auth.google_connected = lambda: True
+def unread(*, is_processed, **kwargs):
+    message = Path("simulated-gmail.eml")
+    if not message.exists() or is_processed("google:fixture"):
+        return []
+    return [parse_mailbox_email(message.read_bytes()).model_copy(update={"message_id": "google:fixture"})]
+google_sync.fetch_unread_bill_emails = unread
+"""
+    monkeypatch.setattr(supervisor, "_BOOTSTRAP", supervisor._BOOTSTRAP.replace(
+        "from src.supervisor import worker_main", fake_gmail + "from src.supervisor import worker_main"))
+
+    def wait_for(check, message):
+        deadline = monotonic() + 8
+        while monotonic() < deadline:
+            if check():
+                return
+            sleep(.05)
+        pytest.fail(message)
+
+    if unavailable_folder:
+        folder = tmp_path / "incoming"
+        folder.write_text("This path is a file.")
+        app = create_app(incoming=folder)
+    else:
+        app = create_app()
+    with TestClient(app, base_url="http://localhost") as client:
+        wait_for(lambda: any(last_event(path).get("state") == "COMPLETE" for path in Path("traces").glob("run_*.jsonl")),
+                 "The factory never completed its first automatic Gmail poll")
+        assert client.get("/status").json()["run_id"] is None  # An empty poll stays out of the dashboard.
+        (tmp_path / "simulated-gmail.eml").write_bytes(
+            b"Subject: Monthly invoice\r\n\r\nVendor: Fixture Fiber\r\nTotal Due: INR 499\r\n")
+        wait_for(lambda: client.get("/status").json()["run_id"], "The next Gmail poll did not publish the new bill")
+        assert "event: run_end" in client.get("/events").text
+        [report] = client.get("/reports").json()
+        assert (report["id"], report["status"], report["bill"]["amount"]) == ("google:fixture", "COMPLETED", 499)
+
+
 def test_daemon_archives_bill_and_queues_unknown_vendor(runner, tmp_path):
     incoming = tmp_path / "incoming"
     incoming.mkdir()
@@ -145,6 +195,33 @@ def test_kill_interrupts_daemon_imap_and_pauses_scheduled_intake(runner, tmp_pat
             await daemon.tick()
             assert daemon.paused() and runner.current is prior
             assert last_event(prior.trace.path)["event"] == "KILLED_BY_USER"
+
+    asyncio.run(scenario())
+
+
+def test_manual_scan_can_join_only_the_selected_mailbox_poll(runner, monkeypatch):
+    async def scenario():
+        done = asyncio.Event()
+
+        async def worker(*args):
+            await done.wait()
+            return 0
+
+        monkeypatch.setattr(runner, "_run", worker)
+        runner.mail_source = "real"
+        poll = runner.start(background_poll=True)
+        try:
+            runner.mail_source = "mock"
+            with pytest.raises(RuntimeError, match="already active"):
+                runner.scan_inbox()
+            assert runner.visible is None
+            runner.mail_source = "real"
+            assert runner.scan_inbox() is poll and runner.visible is poll
+            with pytest.raises(RuntimeError, match="already active"):
+                runner.scan_inbox()
+        finally:
+            done.set()
+            await poll.task
 
     asyncio.run(scenario())
 

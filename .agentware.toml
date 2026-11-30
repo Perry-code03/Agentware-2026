@@ -1,4 +1,4 @@
 [agent]
-name = "BillGuard"
+name = "BillGate"
 track = "T2"
 tagline = "Autonomous real-world bill and renewal watchdog that catches stealth price hikes, finds cheaper plans, drafts dispute emails, and hard-blocks payments in code."

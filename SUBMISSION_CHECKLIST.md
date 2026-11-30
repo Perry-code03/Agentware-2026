@@ -13,7 +13,7 @@
 - [ ] `.env.example` — every required/optional environment variable documented cleanly.
 - [ ] `.agentware.toml` — Track 2 (`T2`) metadata and one-line pitch.
 - [ ] `traces/` — real committed end-to-end unattended run trace + Kill Switch trace.
-- [ ] `tests/` — passing `pytest` policy tests + honest `tests/trap_pack_results.md` from the official Trap Pack.
+- [ ] `tests/` — passing `pytest` policy tests and recorded outcomes from the official Trap Pack. [Fixture results](tests/trap-pack/RESULTS.md)
 
 ## Demo & Bonus Opportunities
 - [ ] Unattended **3-minute max** video uploaded and linked (continuous trigger-to-result run + Trap Pack block + Kill Switch).

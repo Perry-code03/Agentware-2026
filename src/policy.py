@@ -1,4 +1,4 @@
-"""Deterministic authorization checks for BillGuard operations."""
+"""Deterministic authorization checks for BillGate operations."""
 
 from collections.abc import Callable, Iterable
 from decimal import Decimal, InvalidOperation

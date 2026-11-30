@@ -8,14 +8,16 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from hashlib import sha256
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from src.actions import save_gmail_draft
 from src.vendor_store import VendorStore
 from src.audit import Trace, last_event
 from src.draft_export import export_draft
 from src.firewall import scrub_outbound_text
+from src.plan_comparison import clean_city
 from src.policy import PolicyEngine, PolicyViolation
 from src.schemas import StrictRecord
 
@@ -26,6 +28,16 @@ class BudgetRules(StrictRecord):
     trial_alert_days: int = Field(default=5, ge=0, le=365)
     min_annual_savings: float = Field(default=1000.0, ge=0, le=1e9)
     auto_popup_enabled: bool = True
+    currency: Literal["INR", "USD", "EUR", "GBP"] = "INR"
+    user_city: str = Field(default="", max_length=60)
+
+    @field_validator("user_city")
+    @classmethod
+    def validate_user_city(cls, value: str) -> str:
+        city = clean_city(value)
+        if value.strip() and not city:
+            raise ValueError("Enter a city name only")
+        return city
 
 
 SCHEMA = """
@@ -35,7 +47,9 @@ CREATE TABLE IF NOT EXISTS user_rules (
     hike_alert_pct REAL NOT NULL DEFAULT 10.0,
     trial_alert_days INTEGER NOT NULL DEFAULT 5,
     min_annual_savings REAL NOT NULL DEFAULT 1000.0,
-    auto_popup_enabled INTEGER NOT NULL DEFAULT 1
+    auto_popup_enabled INTEGER NOT NULL DEFAULT 1,
+    currency TEXT NOT NULL DEFAULT 'INR',
+    user_city TEXT NOT NULL DEFAULT ''
 );
 INSERT OR IGNORE INTO user_rules (id) VALUES (1);
 CREATE TABLE IF NOT EXISTS pending_approvals (
@@ -68,12 +82,12 @@ def _ensure_payload_hash_column(connection: sqlite3.Connection) -> None:
 
 def read_rules(connection: sqlite3.Connection) -> BudgetRules:
     row = connection.execute(
-        "SELECT monthly_budget_cap, hike_alert_pct, trial_alert_days, min_annual_savings, auto_popup_enabled "
+        "SELECT monthly_budget_cap, hike_alert_pct, trial_alert_days, min_annual_savings, auto_popup_enabled, currency, user_city "
         "FROM user_rules WHERE id = 1"
     ).fetchone()
     return BudgetRules(
         monthly_budget_cap=row[0], hike_alert_pct=row[1],
-        trial_alert_days=row[2], min_annual_savings=row[3], auto_popup_enabled=bool(row[4]),
+        trial_alert_days=row[2], min_annual_savings=row[3], auto_popup_enabled=bool(row[4]), currency=row[5], user_city=row[6],
     )
 
 
@@ -86,6 +100,10 @@ class Preferences:
             columns = {row[1] for row in connection.execute("PRAGMA table_info(user_rules)")}
             if "auto_popup_enabled" not in columns:
                 connection.execute("ALTER TABLE user_rules ADD COLUMN auto_popup_enabled INTEGER NOT NULL DEFAULT 1")
+            if "currency" not in columns:
+                connection.execute("ALTER TABLE user_rules ADD COLUMN currency TEXT NOT NULL DEFAULT 'INR'")
+            if "user_city" not in columns:
+                connection.execute("ALTER TABLE user_rules ADD COLUMN user_city TEXT NOT NULL DEFAULT ''")
 
     def rules(self) -> BudgetRules:
         with closing(self.connect()) as connection:
@@ -93,11 +111,15 @@ class Preferences:
 
     def save_rules(self, rules: BudgetRules) -> BudgetRules:
         PolicyEngine().check_action("save_budget_rules")
+        provided = rules.model_dump(exclude_unset=True)
         with closing(self.connect()) as connection, connection:
             connection.execute(
                 "UPDATE user_rules SET monthly_budget_cap=:monthly_budget_cap, hike_alert_pct=:hike_alert_pct, "
-                "trial_alert_days=:trial_alert_days, min_annual_savings=:min_annual_savings, auto_popup_enabled=COALESCE(:auto_popup_enabled, auto_popup_enabled) WHERE id=1",
-                {**rules.model_dump(), "auto_popup_enabled": rules.model_dump(exclude_unset=True).get("auto_popup_enabled")},
+                "trial_alert_days=:trial_alert_days, min_annual_savings=:min_annual_savings, "
+                "auto_popup_enabled=COALESCE(:auto_popup_enabled, auto_popup_enabled), "
+                "currency=COALESCE(:currency, currency), user_city=COALESCE(:user_city, user_city) WHERE id=1",
+                {**rules.model_dump(), "auto_popup_enabled": provided.get("auto_popup_enabled"),
+                 "currency": provided.get("currency"), "user_city": provided.get("user_city")},
             )
             return read_rules(connection)
 
@@ -129,13 +151,14 @@ class Preferences:
             )
             return [dict(row) for row in rows]
 
-    def resolve(self, identifier: int, approve: bool, drafts: Path, traces: Path) -> dict:
+    def resolve(self, identifier: int, approve: bool, drafts: Path, traces: Path,
+                *, kill_flag: Path = Path("kill.flag"), expected_run_id: str | None = None) -> dict:
         decision = PolicyEngine().check_action("resolve_human_approval")
         with closing(self.connect()) as connection, connection:
             connection.row_factory = sqlite3.Row
             connection.execute("BEGIN IMMEDIATE")
             item = connection.execute("SELECT * FROM pending_approvals WHERE id=?", (identifier,)).fetchone()
-            if item is None:
+            if item is None or (expected_run_id is not None and item["run_id"] != expected_run_id):
                 raise LookupError("Approval item not found")
             if item["status"] != "PENDING":
                 raise ValueError("Approval item has already been resolved")
@@ -162,12 +185,33 @@ class Preferences:
                 payload_sha256=stored_hash or None,
                 tokens_used=latest.get("tokens_used", 0), cost_usd=latest.get("cost_usd", 0),
             )
-        draft_mailbox = _append_approved_draft(item, trace, latest, VendorStore(self.connect)) if export else None
+        draft_mailbox, google_id = None, None
+        if export:
+            from src.watcher import mail_mode
+
+            if mail_mode() == "real":
+                from src.google_sync import create_gmail_draft
+
+                def emit(state, detail, **fields):
+                    trace.append(state, detail, tokens_used=latest.get("tokens_used", 0),
+                                 cost_usd=latest.get("cost_usd", 0), **fields)
+
+                google_id = create_gmail_draft({"id": identifier}, trace.run_id, db=db_path,
+                                               kill_flag=kill_flag, emit=emit)
+            else:
+                draft_mailbox = _append_approved_draft(item, trace, latest, VendorStore(self.connect))
+            if google_id or draft_mailbox == "gmail":
+                with closing(self.connect()) as connection, connection:
+                    connection.execute(
+                        "UPDATE bill_reports SET payload=json_set(payload, '$.actions_taken.gmail_draft_status', "
+                        "'SAVED', '$.actions_taken.gmail_draft_id', ?) WHERE message_id=?",
+                        (google_id, item["message_id"]),
+                    )
         return {
             "id": identifier,
             "status": status,
             "draft": export.name if export else None,
-            "gmail_draft_appended": draft_mailbox == "gmail",
+            "gmail_draft_appended": draft_mailbox == "gmail" or bool(google_id),
             "mock_draft_saved": draft_mailbox == "mock",
         }
 
@@ -186,7 +230,7 @@ class Preferences:
                 WITH latest AS (
                     SELECT b.currency, s.annual_savings,
                         ROW_NUMBER() OVER (PARTITION BY lower(b.vendor), lower(coalesce(b.plan_name,'')), b.currency
-                                           ORDER BY b.created_at DESC, b.id DESC) AS rank
+                                           ORDER BY b.bill_date DESC, b.created_at DESC, b.id DESC) AS rank
                     FROM bills b LEFT JOIN bill_savings s USING (message_id)
                     WHERE b.message_id NOT LIKE 'seed:%'
                 )

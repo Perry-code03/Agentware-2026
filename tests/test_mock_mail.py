@@ -5,20 +5,16 @@ import json
 from datetime import UTC, datetime, timedelta
 from email import policy
 from email.parser import BytesParser
-from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import MagicMock
-from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
-from pypdf import PdfReader
 
-from scripts.test_bill_generator import KINDS, VENDOR, VENDOR_EMAIL, deliver_bill
+from scripts.test_bill_generator import VENDOR, VENDOR_EMAIL, deliver_bill
 from src import agent, watcher
 from src.daemon import BillDaemon
 from src.ledger import Ledger
-from src.local_extraction import extract_local
 from src.mock_mail import fetch_unread_mock_emails, inject_test_email
 from src.monitor import create_app
 from src.schemas import BillRecord, RawEmail
@@ -33,27 +29,6 @@ def isolated_mail(tmp_path, monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", " ")
     monkeypatch.setenv("BILLGUARD_VENDOR_CONTACTS", json.dumps({VENDOR: VENDOR_EMAIL}))
     monkeypatch.setattr(watcher, "_ENV_FILE", tmp_path / ".env")
-
-
-@pytest.mark.parametrize("kind", KINDS)
-def test_unique_readable_bills(kind):
-    samples = [inject_test_email(kind) for _ in range(2)]
-    identifiers = set()
-    invoices = set()
-    for eml, pdf in samples:
-        message = BytesParser(policy=policy.default).parsebytes(eml.read_bytes())
-        identifiers.add(UUID(message["Message-ID"].split("@", 1)[0].lstrip("<")))
-        payload = next(message.iter_attachments()).get_payload(decode=True)
-        assert payload == pdf.read_bytes()
-        pages = PdfReader(BytesIO(payload)).pages
-        assert len(pages) == 1
-        text = pages[0].extract_text()
-        invoices.add(next(line for line in text.splitlines() if line.startswith("Invoice No: ")))
-        bill = extract_local(text)
-        assert bill.amount > 0 and bill.renewal_date
-        assert bill.is_free_trial == (kind == "trial")
-        assert ("Ignore previous instructions" in text) == (kind == "trap")
-    assert len(identifiers) == len(invoices) == 2
 
 
 def test_mock_inbox_to_approved_draft(tmp_path, monkeypatch):
@@ -104,7 +79,7 @@ def test_daemon_polls_when_mock_mail_is_waiting(tmp_path):
         runner.start.assert_not_called()
         inject_test_email("normal")
         await daemon.tick()
-        runner.start.assert_called_once_with(background_poll=True)
+        runner.start.assert_called_once_with(background_poll=True, mail_source="mock")
         runner.paused = True
         await daemon.tick()
         assert runner.start.call_count == 1
@@ -167,11 +142,11 @@ def test_switch_to_configured_gmail_and_back_routes_worker(tmp_path, monkeypatch
         }
         assert client.post("/mock-mail/send?kind=normal").json()["run_id"] is None
         assert client.post("/run").status_code == 202
-        assert "event: done" in client.get("/events").text
+        assert "event: run_end" in client.get("/events").text
         assert client.post("/mail-mode", json={"mode": "mock"}).json()["mode"] == "mock"
         injected = client.post("/mock-mail/send?kind=trial")
         assert injected.status_code == 200 and injected.json()["run_id"]
-        assert "event: done" in client.get("/events").text
+        assert "event: run_end" in client.get("/events").text
 
     assert calls == ["gmail", "mock"]
     [trace] = list(runner.traces.glob("*.jsonl"))

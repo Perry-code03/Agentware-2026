@@ -86,7 +86,7 @@ def _events(response):
     return [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
 
 
-def test_dashboard_pdf_uses_agent_and_streams_metrics(runner):
+def test_dashboard_pdf_uses_agent_and_streams_metrics(runner, no_live_plan_results):
     with TestClient(create_app(runner), base_url="http://localhost") as client:
         home = client.get("/")
         assert "Run Gmail Watchdog Now" in home.text and "Test Bill PDF" in home.text
@@ -99,8 +99,10 @@ def test_dashboard_pdf_uses_agent_and_streams_metrics(runner):
             response.read()
             assert response.headers["content-type"].startswith("text/event-stream")
             events = _events(response)
+            assert "event: run_end\n" in response.text
             assert events[-2]["state"] == "COMPLETE"
             done = events[-1]
+            assert done["status"] == "COMPLETED" and done["run_id"] == run_id
             assert done["exit_code"] == 0 and done["report"]["status"] == "COMPLETED"
             assert done["report"]["reminder_url"].startswith("/reminders/")
             assert done["report"] == client.get("/reports").json()[0]
@@ -111,12 +113,15 @@ def test_dashboard_pdf_uses_agent_and_streams_metrics(runner):
         resumed = client.get("/events", headers={"Last-Event-ID": str(offset)})
         assert len(_events(resumed)) == len(events) - 1
         assert client.get("/status").json() == {"run_id": run_id, "active": False, "burn": {}}
+        state = client.get("/api/status", params={"run_id": run_id}).json()
+        assert state["status"] == "READY" and state["outcome"] == done
         assert not runner.db.exists()
         assert list(runner.reminders.glob("*.ics"))
         assert client.post("/run/pdf", content=_example_pdf(include_text=False),
                            headers={"Content-Type": "application/pdf"}).status_code == 202
-        failed = _events(client.get("/events"))[-2]
+        failed, terminal = _events(client.get("/events"))[-2:]
         assert failed["state"] == "FAILED"
+        assert terminal["status"] == "FAILED"
         assert failed["detail"] == "Local extraction needs a Vendor label and a readable amount due"
 
 
@@ -144,6 +149,7 @@ def test_kill_stops_real_stalled_imap_in_under_one_second(runner, monkeypatch, t
             assert client.post("/run").status_code == 202
             connection, _ = server.accept()
             with connection:
+                assert client.get("/api/status").json()["status"] == "RUNNING"
                 assert client.post("/run").status_code == 409
                 start = monotonic()
                 if trigger == "endpoint":
@@ -162,7 +168,8 @@ def test_kill_stops_real_stalled_imap_in_under_one_second(runner, monkeypatch, t
                 assert last["event"] == "KILLED_BY_USER"
                 assert last["policy_verdict"] == "KILLED"
                 events = _events(client.get("/events"))
-                assert events[-1] == {"exit_code": 130}
+                assert events[-1]["status"] == "KILLED_BY_USER" and events[-1]["exit_code"] == 130
+                assert client.get("/api/status").json()["status"] == "READY"
                 assert events[-2] == last
 
 
@@ -251,4 +258,7 @@ def test_allowlist_preferences_and_reset_round_trip(runner, tmp_path, monkeypatc
         assert client.get("/events").status_code == 404
         assert client.get("/rules").json()["auto_popup_enabled"] is False
         assert Ledger(runner.db).vendor_support_email("Fresh Vendor") == "finance@vendor.example.invalid"
-        assert audit_file.is_file()
+        assert client.get("/traces").json() == []
+        assert client.get(f"/traces/{audit_file.name}").status_code == 404
+        archived, = (tmp_path / "backups" / "cleared_traces").rglob(audit_file.name)
+        assert audit.verify(archived)[:2] == (True, 1)
