@@ -162,3 +162,15 @@ class GeminiExtractor:
 
 def visible_text(content: dict) -> str:
     return "".join(part.get("text", "") for part in content.get("parts", []) if not part.get("thought"))
+
+
+def extract_for_intake(extractor, clean: str, count: int, *, offline: bool):
+    if offline:
+        return extract_local(clean), "local parser"
+    try:
+        return extractor.extract(clean, count), extractor.model
+    except (GeminiError, UnusableBill) as error:
+        try:
+            return extract_local(clean), "local parser fallback"
+        except ValueError:
+            raise error from None

@@ -42,7 +42,7 @@ def test_bill_report_survives_restart_and_downloads_its_reminder(tmp_path, monke
 
     runner = RunSupervisor(db=ledger.path, reminders=reminders, traces=traces)
     with TestClient(create_app(runner), base_url="http://localhost") as client:
-        assert "Bill Analysis Reports" in client.get("/").text
+        assert 'id="screen-reports"' in client.get("/").text
         report, previous = client.get("/reports").json()
         assert report["bill"]["vendor"] == "Example Fiber"
         assert report["bill"]["amount"] == 149

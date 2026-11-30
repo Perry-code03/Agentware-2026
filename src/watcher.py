@@ -17,13 +17,14 @@ from dotenv import dotenv_values
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
+from src.config import ENV_FILE as _ENV_FILE
+from src.pdf_intake import pdf_content, pdf_text
 from src.policy import MAX_EMAILS_PER_RUN, PolicyEngine
 from src.schemas import RawEmail
 from src.upload import BILL_TYPES, IMAGE_TYPES, MAX_BILL_BYTES, check_upload
 
 
 IMAP_SETTINGS = ("IMAP_HOST", "IMAP_PORT", "IMAP_USER", "IMAP_APP_PASSWORD")
-_ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
 
 class IMAPFailure(RuntimeError):
@@ -76,21 +77,6 @@ def _imap_connection(host: str, port: int, user: str, password: str):
         raise IMAPFailure(f"Gmail IMAP: {detail}") from None
 
 
-def _pdf_text(content: bytes) -> str:
-    reader = PdfReader(BytesIO(content))
-    return _pdf_content(reader)[0]
-
-
-def _pdf_content(reader: PdfReader) -> tuple[str, bool]:
-    if len(reader.pages) > 100:
-        raise ValueError("Bill PDF exceeds 100 pages")
-    text = "\n".join(page.extract_text() or "" for page in reader.pages)
-    if len("".join(text.split())) >= 40:
-        return text, False
-    has_content = any(page.get_contents() is not None for page in reader.pages)
-    return text, has_content
-
-
 _BILL_KEYWORDS = re.compile(
     r"\b(?:bills?|billing|invoices?|renewals?|renewal|renew|auto[-\s]?renew|"
     r"(?:amount|balance|total|payment)\s+due|subscription\s+charge|trial\s+end)\b",
@@ -129,7 +115,7 @@ def _parse_email(content: bytes) -> RawEmail:
         or (part.get_filename() or "").lower().endswith(".pdf")
     ]
     has_pdf = bool(pdf_parts)
-    attachments = [_pdf_text(part.get_payload(decode=True) or b"") for part in pdf_parts]
+    attachments = [pdf_text(part.get_payload(decode=True) or b"") for part in pdf_parts]
     return RawEmail(
         message_id=str(message.get("Message-ID", "")).strip() or _file_id(content),
         sender=str(message.get("From", "")),
@@ -161,7 +147,7 @@ def load_local_file(path: str | Path) -> RawEmail:
     encoding_warnings: list[str] = []
     is_html = suffix in {".html", ".htm"}
     if suffix == ".pdf":
-        body, scan = _pdf_content(PdfReader(BytesIO(content)))
+        body, scan = pdf_content(PdfReader(BytesIO(content)))
     elif suffix in IMAGE_TYPES:
         check_upload(path)
         body, scan = "", True
@@ -206,8 +192,11 @@ def _require_ok(status: str, operation: str) -> None:
 def fetch_unread_bills_imap(
     *, is_processed: Callable[[str], bool] | None = None
 ) -> list[RawEmail]:
-    """Fetch up to the run limit from Gmail without marking messages as read."""
+    """Fetch up to the run limit from Mock Gmail (when enabled) or real Gmail IMAP."""
     PolicyEngine().check_action("fetch_unread_bills_imap")
+    from src import mock_gmail
+    if mock_gmail.is_mock_mode():
+        return mock_gmail.fetch_unseen(is_processed=is_processed, limit=MAX_EMAILS_PER_RUN)
     settings = imap_settings()
     host, user, password = (settings[name] for name in ("IMAP_HOST", "IMAP_USER", "IMAP_APP_PASSWORD"))
     port = int(settings["IMAP_PORT"] or "993")

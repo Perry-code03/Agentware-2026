@@ -1,4 +1,4 @@
-"""Check supported invoice components against their declared total."""
+"""Check supported invoice components against their declared total, including balances & credits."""
 
 import re
 from decimal import Decimal
@@ -23,8 +23,10 @@ def audit_bill_math(text, bill) -> list[str]:
     lines = [
         ("subtotal", labeled_money(text, "Subtotal"), bill.subtotal, 1),
         ("tax", labeled_money(text, r"(?:VAT|GST|Tax)(?:\s+at\s+\d+(?:\.\d+)?%)?"), bill.tax_amount, 1),
-        ("discount", labeled_money(text, r"(?:Discount|Credit applied)"), None, -1),
-        ("fee", labeled_money(text, r"(?:Service fee|Late fee|Delivery fee)"), None, 1),
+        ("previous balance", labeled_money(text, r"(?:Previous\s+Balance|Opening\s+Balance|Balance\s+Brought\s+Forward|Arrears)"), None, 1),
+        ("discount", labeled_money(text, r"(?:Discount|Credit\s+applied|Credit\s+Note|Promo\s+Credit)"), None, -1),
+        ("payment", labeled_money(text, r"(?:Payments?\s+Received|Amount\s+Paid)"), None, -1),
+        ("fee", labeled_money(text, r"(?:Service\s+fee|Late\s+fee|Delivery\s+fee|Standing\s+fee)"), None, 1),
     ]
     if lines[0][1] is None and bill.subtotal is None:
         return []

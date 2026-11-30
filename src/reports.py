@@ -163,7 +163,7 @@ def _read_reports(db: Path) -> list[tuple]:
         join = "LEFT JOIN bill_reports r ON r.message_id=b.message_id" if "bill_reports" in tables else ""
         payload = "r.payload" if join else "NULL AS payload"
         approval = ("(SELECT status FROM pending_approvals a WHERE a.message_id=b.message_id "
-                    "AND action_type='gmail_draft') AS approval_status") if "pending_approvals" in tables else "NULL AS approval_status"
+                    "AND action_type IN ('gmail_draft','mock_gmail_draft')) AS approval_status") if "pending_approvals" in tables else "NULL AS approval_status"
         rows = connection.execute(
             f"SELECT b.*, {payload}, {approval} FROM bills b {join} "
             "WHERE b.message_id NOT LIKE 'seed:%' ORDER BY b.created_at DESC, b.id DESC LIMIT 30"

@@ -4,7 +4,7 @@ import argparse
 import asyncio
 from pathlib import Path
 
-from dotenv import load_dotenv
+from src.config import load_dotenv
 
 
 def main() -> None:

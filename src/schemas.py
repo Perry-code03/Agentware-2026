@@ -24,6 +24,7 @@ class RawEmail(StrictRecord):
     encoding_warnings: list[str] = Field(default_factory=list)
     file_suffix: str = ""
     ingest_error: str | None = None
+    mock_mailbox: Path | None = Field(default=None, exclude=True)
 
 
 class BillRecord(StrictRecord):
