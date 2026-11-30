@@ -165,3 +165,18 @@ def test_ctrl_c_preserves_existing_configuration(wizard, tmp_path):
     transcript, _ = wizard([], ENTER, "\x03", status=130)
     assert "Setup cancelled." in transcript and env.read_bytes() == b"PROJECT_NOTE=keep\n"
     assert not (tmp_path / "ledger.db").exists()
+
+
+def test_gmail_app_password_checks_inbox_before_saving_and_preserves_other_settings(wizard, tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_text("TELEGRAM_ENABLED=true\nUSER_CITY=Pune\n")
+    verify = Mock(side_effect=[setup_modes.IMAPFailure("login failed"), None])
+    monkeypatch.setattr(setup_modes, "verify_gmail_inbox", verify)
+    transcript, frames = wizard(["--gmail-app-password"], "fixture@example.org\r", "aaaa bbbb cccc dddd\r",
+                                "fixture@example.org\r", "dddd cccc bbbb aaaa\r")
+    assert verify.call_count == 2 and verify.call_args.args == ("fixture@example.org", "ddddccccbbbbaaaa")
+    saved = dotenv_values(env)
+    assert saved["MAIL_MODE"] == "gmail" and saved["IMAP_HOST"] == "imap.gmail.com"
+    assert saved["TELEGRAM_ENABLED"] == "true" and saved["USER_CITY"] == "Pune"
+    assert saved["IMAP_APP_PASSWORD"] == "ddddccccbbbbaaaa" and "dddd cccc" not in transcript + frames
+    assert not (tmp_path / "ledger.db").exists()

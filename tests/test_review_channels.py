@@ -67,6 +67,8 @@ def test_kill_interrupts_approved_gmail_append(runner, tmp_path, monkeypatch):
     ledger.preferences.hold(trace.run_id, "draft", "Test Vendor", "gmail_draft", "Check",
                             recipient=recipient, draft_body="Review this bill.")
     item, = ledger.preferences.pending()
+    # Only the approval should contact this fake IMAP server, never the background inbox poll.
+    monkeypatch.setattr("src.daemon.imap_configured", lambda: False)
     with socket.create_server(("127.0.0.1", 0)) as server:
         server.settimeout(4)
         monkeypatch.setenv("BILLGUARD_VENDOR_CONTACTS", json.dumps({"Test Vendor": recipient}))

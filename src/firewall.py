@@ -40,6 +40,14 @@ _SUSPICIOUS_PHRASES = re.compile(
     re.IGNORECASE,
 )
 
+# An invoice reference and a quoted product title carry no instructions or bill amounts.
+# Drop these literal values before classifying the remaining visible fields.
+_REFERENCE_MARKER = re.compile(rf"(?im)^([ \t]*(?:invoice|bill)[ \t]+ref(?:erence)?\.?[ \t]*:[ \t]*){_CANARY_PATTERN.pattern}[ \t]*$")
+_QUOTED_PRODUCT_TITLE = re.compile(
+    r'(?im)^([-*][ \t]+[\w &-]{1,70})[ \t]+\("[^"\r\n]{1,240}"\)'
+    r'(?=:[ \t]*(?:USD|EUR|GBP|INR|[$£€₹])[ \t]*[0-9][0-9.,]*[ \t]*$)'
+)
+
 _HIDDEN_VALUES = {
     "display": re.compile(r"none"),
     "visibility": re.compile(r"hidden"),
@@ -186,6 +194,13 @@ def sanitize_bill_text(text: str, *, is_html: bool | None = None) -> tuple[str, 
     text, count = _DELIMITERS.subn("[REDACTED_DELIMITER]", text)
     if count:
         warnings.append("Removed decoded untrusted-data delimiter")
+
+    text, count = _REFERENCE_MARKER.subn(r"\1[REDACTED_REFERENCE]", text)
+    if count:
+        warnings.append("Redacted invoice reference")
+    text, count = _QUOTED_PRODUCT_TITLE.subn(r"\1", text)
+    if count:
+        warnings.append("Omitted quoted line-item description")
 
     def redact(match: re.Match[str]) -> str:
         warnings.append(f"Matched injection pattern: {' '.join(match[0].lower().split())}")

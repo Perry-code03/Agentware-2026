@@ -76,6 +76,15 @@ def _imap_connection(host: str, port: int, user: str, password: str):
         raise IMAPFailure(f"Gmail IMAP: {detail}") from None
 
 
+def verify_gmail_inbox(user: str, password: str) -> None:
+    """Confirm Gmail credentials without fetching messages or changing their unread status."""
+    PolicyEngine().check_action("fetch_unread_bills_imap")
+    with _imap_connection("imap.gmail.com", 993, user, password) as connection:
+        status, _ = connection.select("INBOX", readonly=True)
+        if status != "OK":
+            raise IMAPFailure("Gmail could not open the inbox read-only")
+
+
 def _pdf_text(content: bytes) -> str:
     reader = PdfReader(BytesIO(content))
     return _pdf_content(reader)[0]

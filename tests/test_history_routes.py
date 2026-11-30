@@ -148,9 +148,9 @@ def test_reset_keeps_ledger_and_active_traces_if_archiving_fails(dashboard, tmp_
 def test_mock_mail_progress_refusals_and_reset_replay(dashboard, monkeypatch):
     client, runner = dashboard
     decks = (
-        ("normal", 6, "All 6 sample normal bills sent — click Reset Ledger to replay"),
-        ("trial", 3, "All 3 sample trial bills sent — click Reset Ledger to replay"),
-        ("trap", 4, "All 4 security trap scenarios sent — click Reset Ledger to replay"),
+        ("normal", 6, "All 6 sample normal bills sent — click Clear DB to replay"),
+        ("trial", 3, "All 3 sample trial bills sent — click Clear DB to replay"),
+        ("trap", 4, "All 4 security trap scenarios sent — click Clear DB to replay"),
     )
     def mailbox():
         response = client.get("/mock-mail")

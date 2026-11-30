@@ -100,6 +100,8 @@ def build_report(
     for event in events:
         if event["state"] == "FIREWALL_SCAN":
             warnings.extend(event.get("security_warnings", []))
+        elif event["state"] == "QUARANTINED_INVOICE":
+            outcome["note"] = event["detail"]
         elif event["state"] == "BILL_MATH_AUDIT":
             math_warnings.extend(event.get("security_warnings", []))
         verdict = event.get("policy_verdict")

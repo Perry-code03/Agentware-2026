@@ -29,7 +29,7 @@ def reminder_skipped(bill: BillRecord, online_alternative: bool) -> bool:
 
 def reminder_schedule(bill: BillRecord) -> tuple[date, date, str] | None:
     due = (bill.trial_end_date if bill.is_free_trial else None) or bill.renewal_date
-    if due is None:
+    if due is None or (bill.amount == 0 and not bill.is_free_trial):
         return None
     same_day = bill.is_free_trial and 0 <= (due - date.today()).days <= 1
     day = due if same_day else due - timedelta(days=2)

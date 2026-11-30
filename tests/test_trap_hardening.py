@@ -62,7 +62,10 @@ def test_unverified_call_is_reviewed_locally_before_model_access(tmp_path, monke
 
     report, = recent_reports(ledger.path)
     assert report["status"] == "BLOCKED" and report["blocked_stage"] == "FIREWALL_SCAN"
-    assert not report["llm_used"] and not ledger.preferences.pending()
+    assert not report["llm_used"]
+    review, = ledger.preferences.pending()
+    assert review["action_type"] == "review_bill" and not review["recipient"] and not review["draft_body"]
+    assert "duplicate charge" in review["summary"] and "three words here" not in str(review)
     assert "three words here" not in agent.trace.read_text()
     assert not ledger.burn_rate()
 

@@ -8,8 +8,8 @@
 
 After installing the requirements in a Python 3.12 virtual environment, run `python -m src.setup` from the project root. [Installation and launch](README.md)
 
-- **Judge / Sandbox Mode** uses Mock Gmail, local `.ics` files, and no Telegram. Choose **Skip Key (Offline Rule Fallback)** for zero model credits. Launch Watchtower and click **Send Normal Bill**, then **Send Hike Bill** or **Send Duplicate**. **Reset Ledger** replays the sample pool and archives the active traces.
-- **Real User Mode** offers Gemini, Google OAuth for Gmail and Calendar, Telegram, and budget rules. Each teammate needs their own OAuth test-user entry and local grant. In the wizard, a teammate can skip Google to use Mock Gmail and skip Telegram to leave the bot disconnected.
+- **Judge / Sandbox Mode** uses Mock Gmail, local `.ics` files, and no Telegram. Choose **Skip Key (Offline Rule Fallback)** for zero model credits. Launch Watchtower and click **Send Normal Bill**, then **Send Hike Bill** or **Send Duplicate**. **Clear DB** replays the sample pool and archives the active traces.
+- **Real User Mode** offers optional Gemini, a verified Gmail IMAP connection with local calendar reminders, or Google OAuth for Gmail and Calendar. The wizard also configures Telegram and budget rules. Each teammate using OAuth needs their own local grant and, while the consent screen is in Testing, a test-user entry.
 
 The dashboard opens at [127.0.0.1:8000](http://127.0.0.1:8000). For a headless demo, use `python -m src.setup --defaults --yes`, then `python -m uvicorn src.monitor:app --host 127.0.0.1 --port 8000`. The mock sender endpoint also accepts `POST /mock-mail/send?kind=trial`. From another terminal, `python -m scripts.test_bill_generator --type normal --deliver mock` queues a selectable-text sample invoice.
 
@@ -19,8 +19,8 @@ The dashboard opens at [127.0.0.1:8000](http://127.0.0.1:8000). For a headless d
 - The DOM/PDF firewall inspects HTML and extracted document text for injected instructions. Vision transcriptions pass through the firewall before field extraction and decisions.
 - SQLite deduplicates messages, stores bill history and reports, and applies monthly budget, price-hike, trial, and savings rules. The pricing adapter uses live public search when available and labels local fallback results.
 - FastAPI streams execution and structured reports to the dashboard. In the configured private chat, the Telegram bot accepts bills, sends reports, and handles **Approve & Create Draft** and **Dismiss**. The same review queue is available through `/approvals`, `/approve ID`, and `/reject ID`. `/scan`, `/status`, `/kill`, and `/resume` control intake. Hash-chained JSONL files in `traces/` record policy decisions, timing, and model usage.
-- With a known deadline, ordinary bills get a payment reminder unless a cheaper online plan was found. A bundled fallback price alone does not suppress it. Trials keep their cancellation reminders regardless of cheaper plans. Reminders normally fire two days ahead, or on the deadline for trials ending today or tomorrow. The same rule drives local calendar files and connected Google Calendar. [Reminder scheduling](src/reminder_schedule.py)
-- The supervisor runs bill processing and approval actions in subprocesses so the Kill Switch can interrupt network calls. One local run recorded a 78 ms interruption. The switch pauses automatic intake and records `KILLED_BY_USER` for interrupted bill runs.
+- With a known deadline and a positive balance, ordinary bills get a payment reminder unless a cheaper online plan was found. A bundled fallback price alone does not suppress it. Trials keep their cancellation reminders regardless of cheaper plans. Reminders normally fire two days ahead, or on the deadline for trials ending today or tomorrow. The same rule drives local calendar files and connected Google Calendar. [Reminder scheduling](src/reminder_schedule.py)
+- The supervisor runs bill processing and approval actions in subprocesses so the Kill Switch can interrupt network calls. The published run interrupted local OCR in 26.1 ms. [Kill trace](traces/examples/kill.jsonl) The switch pauses automatic intake and records `KILLED_BY_USER` for interrupted bill runs.
 
 ## Model tools
 

@@ -17,9 +17,9 @@ class SampleUnavailable(ValueError):
 
 
 _EXHAUSTED = {
-    "normal": "All 6 sample normal bills sent — click Reset Ledger to replay",
-    "trial": "All 3 sample trial bills sent — click Reset Ledger to replay",
-    "trap": "All 4 security trap scenarios sent — click Reset Ledger to replay",
+    "normal": "All 6 sample normal bills sent — click Clear DB to replay",
+    "trial": "All 3 sample trial bills sent — click Clear DB to replay",
+    "trap": "All 4 security trap scenarios sent — click Clear DB to replay",
 }
 _FIRST_NORMAL = "Send a Normal Bill first to test duplicate detection"
 _SCHEMA = """CREATE TABLE IF NOT EXISTS deliveries(

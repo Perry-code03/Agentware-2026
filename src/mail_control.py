@@ -37,7 +37,7 @@ def mail_routes(runner, check_origin) -> APIRouter:
         if previous != mode:
             if runner.mail_trace is None:
                 runner.mail_trace = Trace(runner.traces)
-            runner.mail_trace.append("MAIL_MODE_CHANGED", f"Mail source switched to {'Real Gmail' if mode == 'gmail' else 'Mock Gmail'}.",
+            runner.mail_trace.append("MAIL_MODE_CHANGED", f"Mail source switched to {'Real Gmail' if mode in {'real', 'gmail'} else 'Mock Gmail'}.",
                                      previous_mode=previous, mode=mode)
 
     @router.get("/mail-mode")

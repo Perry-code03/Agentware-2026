@@ -32,6 +32,10 @@ downloads/
 .playwright-mcp/
 /traces/*
 !/traces/README.md
+!/traces/examples/
+/traces/examples/*
+!/traces/examples/normal.jsonl
+!/traces/examples/kill.jsonl
 
 *.jsonl.lock
 

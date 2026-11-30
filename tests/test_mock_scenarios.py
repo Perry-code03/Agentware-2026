@@ -39,9 +39,9 @@ TRIALS = [
     ("FitPulse Coaching", "7-Day Premium Trial", 899, 2),
 ]
 EXHAUSTED = {
-    "normal": "All 6 sample normal bills sent — click Reset Ledger to replay",
-    "trial": "All 3 sample trial bills sent — click Reset Ledger to replay",
-    "trap": "All 4 security trap scenarios sent — click Reset Ledger to replay",
+    "normal": "All 6 sample normal bills sent — click Clear DB to replay",
+    "trial": "All 3 sample trial bills sent — click Clear DB to replay",
+    "trap": "All 4 security trap scenarios sent — click Clear DB to replay",
 }
 
 

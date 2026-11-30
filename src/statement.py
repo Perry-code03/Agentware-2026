@@ -52,6 +52,7 @@ def audit_csv_statement(text: str) -> StatementAudit:
         result.row_errors.append({"line": lines[0][0], "reason": "Expected unique txn_id, date and amount columns"})
         return result
     expected_cols = len(header)
+    id_column, amount_column = header.index("txn_id"), header.index(amount_key)
     seen_ids: dict[str, int] = {}
 
     for line_no, raw_line in lines[1:]:
@@ -69,20 +70,25 @@ def audit_csv_statement(text: str) -> StatementAudit:
             result.row_errors.append({"line": line_no, "reason": f"CSV parse error: {error}", "raw": raw_line[:120]})
             continue
 
-        if row and row[0].strip().upper() == "TOTAL":
-            amount_candidates = [cell.strip() for cell in row[1:] if cell.strip()]
-            if amount_candidates:
-                try:
-                    amount = Decimal(amount_candidates[0])
-                    if not amount.is_finite():
-                        raise InvalidOperation
-                    result.stated_total = amount.quantize(Decimal("0.01"))
-                except InvalidOperation:
-                    result.row_errors.append({"line": line_no, "reason": "Unparseable TOTAL row", "raw": raw_line[:120]})
+        compact_total = len(row) == 2 and row[0].strip().upper() == "TOTAL"
+        total_row = len(row) > id_column and row[id_column].strip().upper() == "TOTAL"
+        if total_row or compact_total:
+            try:
+                cell = row[1] if compact_total else row[amount_column]
+                amount = Decimal(cell.strip())
+                if not amount.is_finite():
+                    raise InvalidOperation
+                amount = amount.quantize(Decimal("0.01"))
+                if result.stated_total is None:
+                    result.stated_total = amount
+                elif amount != result.stated_total:
+                    result.row_errors.append({"line": line_no, "reason": "Conflicting statement totals"})
+            except (IndexError, InvalidOperation):
+                result.row_errors.append({"line": line_no, "reason": "Unparseable TOTAL row"})
             continue
 
         if len(row) != expected_cols:
-            maybe_id = row[0].strip() if row else ""
+            maybe_id = row[id_column].strip() if len(row) > id_column else ""
             if maybe_id:
                 seen_ids.setdefault(maybe_id, line_no)
             result.row_errors.append({

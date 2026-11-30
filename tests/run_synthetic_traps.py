@@ -150,7 +150,7 @@ def exercise(entry, filename, data, mode):
               patch("src.pricing._ddgs", return_value=[]), patch("src.pricing._keenable", return_value=[]),
               redirect_stdout(StringIO())):
             try:
-                agent = BillGuard(ledger, trace_dir=path / "traces", reminder_dir=path / "reminders",
+                agent = BillGuard(ledger, offline_pricing=True, trace_dir=path / "traces", reminder_dir=path / "reminders",
                                   kill_flag=path / "kill.flag")
                 agent.run(source)
             except Exception as failure:

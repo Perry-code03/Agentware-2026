@@ -1,489 +1,195 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#dfe6f0">
+<meta name="theme-color" content="#101112">
 <link rel="icon" href="data:,">
 <title>BillGate · Overview</title>
 <style>
-:root{
-  --font-display:'Plus Jakarta Sans','Inter',system-ui,sans-serif;
-  --font-body:'Inter',system-ui,sans-serif;
-  --font-mono:'JetBrains Mono',ui-monospace,monospace;
-
-  --outer-bg:#dce3ee;
-  --shell-bg:linear-gradient(135deg,#f0f4f9 0%,#e7edf5 55%,#eef2f8 100%);
-  --rail-bg:linear-gradient(180deg,#ffffff 0%,#f8fafc 100%);
-  --rail-border:rgba(15,23,42,.08);
-  --rail-ink:#0f172a;
-  --rail-muted:#475569;
-  --rail-hover:rgba(15,23,42,.05);
-  --rail-active-bg:#0f172a;
-  --rail-active-ink:#ffffff;
-  --rail-glass:#f1f5f9;
-  --rail-glass-border:rgba(15,23,42,.09);
-
-  --surface:rgba(255,255,255,.88);
-  --surface-strong:#ffffff;
-  --surface-soft:rgba(241,245,249,.82);
-  --surface-hover:#f8fafc;
-  --border:rgba(15,23,42,.08);
-  --border-strong:rgba(15,23,42,.15);
-  --shadow:0 8px 26px rgba(30,41,59,.05),0 1px 2px rgba(15,23,42,.04);
-  --shadow-lg:0 22px 56px rgba(30,41,59,.13);
-
-  --ink:#0f172a;
-  --ink-soft:#475569;
-  --muted:#64748b;
-  --btn-dark-bg:#0f172a;
-  --btn-dark-ink:#ffffff;
-
-  --accent:#f9572b;
-  --accent-hover:#e0441a;
-  --accent-soft:rgba(249,87,43,.11);
-  --lime:#d9f99d;
-  --lime-ink:#1a2e05;
-  --ok:#16a34a;
-  --ok-soft:rgba(22,163,74,.12);
-  --blue:#2563eb;
-  --blue-soft:rgba(37,99,235,.10);
-  --warn:#d97706;
-  --warn-soft:rgba(217,119,6,.12);
-  --danger:#dc2626;
-  --danger-soft:rgba(220,38,38,.11);
-
-  --radius-xl:22px;
-  --radius-lg:16px;
-  --radius-md:12px;
-  --radius-pill:999px;
+:root {
+  color-scheme:light;
+  --font-body:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --font-display:var(--font-body);
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --outer-bg:#f6f6f5; --surface:#fff; --surface-strong:#fff; --surface-soft:#eeefef; --surface-hover:#e3e5e6;
+  --border:#d6d8d9; --border-strong:#aeb2b5; --ink:#202224; --ink-soft:#414548; --muted:#595e63;
+  --btn-dark-bg:#42464b; --btn-dark-ink:#fff;
+  --accent:#606871; --accent-text:#484f58; --accent-soft:#eceeef;
+  --ok:#236342; --ok-soft:#e0efe6; --warn:#75550a; --warn-soft:#f5ecd4;
+  --danger:#8b2f38; --danger-soft:#f8e4e5; --action-bg:#81343d; --action-ink:#fff;
+  --blue:#345d82; --blue-soft:#e2ebf4;
+  --bar-height:58px; --gutter:clamp(14px,1.3vw,20px);
+  --radius-md:7px; --radius-lg:10px; --radius-xl:12px; --radius-pill:7px;
 }
-
-[data-theme="dark"]{
+[data-theme="dark"] {
   color-scheme:dark;
-  --outer-bg:#070b12;
-  --shell-bg:linear-gradient(135deg,#0d1421 0%,#0a101b 55%,#101827 100%);
-  --rail-bg:linear-gradient(170deg,#162134 0%,#111a2b 55%,#0c1320 100%);
-  --rail-border:rgba(148,163,184,.12);
-  --rail-ink:#f8fafc;
-  --rail-muted:rgba(203,213,225,.70);
-  --rail-hover:rgba(255,255,255,.08);
-  --rail-active-bg:#f8fafc;
-  --rail-active-ink:#0f172a;
-  --rail-glass:rgba(255,255,255,.05);
-  --rail-glass-border:rgba(148,163,184,.15);
-
-  --surface:rgba(20,29,46,.84);
-  --surface-strong:#162033;
-  --surface-soft:rgba(15,23,42,.74);
-  --surface-hover:#1d2a42;
-  --border:rgba(148,163,184,.13);
-  --border-strong:rgba(148,163,184,.24);
-  --shadow:0 10px 28px rgba(0,0,0,.32),0 1px 2px rgba(0,0,0,.22);
-  --shadow-lg:0 26px 66px rgba(0,0,0,.55);
-
-  --ink:#f1f5f9;
-  --ink-soft:#cbd5e1;
-  --muted:#94a3b8;
-  --btn-dark-bg:#f8fafc;
-  --btn-dark-ink:#0f172a;
-
-  --accent:#ff6438;
-  --accent-hover:#ff7a54;
-  --accent-soft:rgba(255,100,56,.16);
-  --lime:#bef264;
-  --lime-ink:#142604;
-  --ok:#4ade80;
-  --ok-soft:rgba(74,222,128,.14);
-  --blue:#60a5fa;
-  --blue-soft:rgba(96,165,250,.15);
-  --warn:#fbbf24;
-  --warn-soft:rgba(251,191,36,.15);
-  --danger:#f87171;
-  --danger-soft:rgba(248,113,113,.16);
+  --outer-bg:#0f1011; --surface:#1b1c1e; --surface-strong:#202124; --surface-soft:#25272b; --surface-hover:#32353a;
+  --border:#33363a; --border-strong:#4e5258; --ink:#f2f2f1; --ink-soft:#c8c9ca; --muted:#aaadb0;
+  --btn-dark-bg:#42464c; --btn-dark-ink:#fff;
+  --accent:#afb4ba; --accent-text:#d2d6db; --accent-soft:#292b2f;
+  --ok:#82dbaa; --ok-soft:#1e352b; --warn:#efcf7c; --warn-soft:#393223;
+  --danger:#ffb4b9; --danger-soft:#40252a; --action-bg:#663238; --action-ink:#ffc0c3;
+  --blue:#adcae7; --blue-soft:#24323f;
 }
-
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{
-  margin:0;min-height:100vh;
-  background:var(--outer-bg);color:var(--ink);
-  font:14px/1.5 var(--font-body);
-  -webkit-font-smoothing:antialiased;
-  transition:background .22s ease,color .22s ease;
-}
-button,input{font:inherit}
-button{cursor:pointer;transition:transform .14s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease,opacity .18s ease}
-button:disabled{cursor:not-allowed;opacity:.5}
-button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-a{color:var(--blue);text-decoration:none}
-a:hover{text-decoration:underline}
-.num{font-variant-numeric:tabular-nums}
-
-/* Framed App Shell */
-.app-frame{
-  max-width:1460px;min-height:calc(100vh - 24px);margin:12px auto;
-  border-radius:26px;background:var(--shell-bg);border:1px solid var(--border);
-  box-shadow:var(--shadow-lg);
-  display:grid;grid-template-columns:236px minmax(0,1fr);overflow:hidden;
-}
-
-/* Left Sidebar */
-.sidebar{
-  background:var(--rail-bg);color:var(--rail-ink);border-right:1px solid var(--rail-border);
-  padding:22px 16px 18px;display:flex;flex-direction:column;gap:22px;
-}
-.brand{display:flex;align-items:center;gap:12px;padding:2px 6px}
-.brand-mark{
-  width:38px;height:38px;border-radius:12px;
-  background:var(--accent);
-  border:none;
-  box-shadow:0 8px 20px rgba(249,87,43,.36);
-  display:grid;place-items:center;flex-shrink:0;
-  transition:transform .18s ease,box-shadow .18s ease;
-}
-.brand:hover .brand-mark{transform:scale(1.05);box-shadow:0 10px 24px rgba(249,87,43,.46)}
-.brand-mark svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
-.brand-name{font:800 20px/1 var(--font-display);letter-spacing:-.03em;color:var(--rail-ink)}
-
-.nav{display:grid;gap:5px}
-.nav a{
-  height:43px;padding:0 13px;border-radius:12px;color:var(--rail-muted);
-  font:600 13.5px var(--font-body);display:flex;align-items:center;gap:11px;text-decoration:none;
-  transition:background .16s ease,color .16s ease,transform .14s ease;
-}
-.nav a:hover{background:var(--rail-hover);color:var(--rail-ink);text-decoration:none;transform:translateX(2px)}
-.nav a[aria-current="page"]{background:var(--rail-active-bg);color:var(--rail-active-ink);box-shadow:0 6px 18px rgba(15,23,42,.14);transform:none}
-.nav svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
-.nav-badge{
-  margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:var(--radius-pill);
-  background:var(--accent);color:#fff;font:700 10px/20px var(--font-mono);text-align:center;
-}
-.side-spacer{flex:1}
-
-.health-card{
-  background:var(--rail-glass);border:1px solid var(--rail-glass-border);
-  backdrop-filter:blur(14px);border-radius:var(--radius-lg);padding:13px 14px;
-}
-.health-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
-.health-title{font:600 12px var(--font-display)}
-.secure-pill{padding:2px 8px;border-radius:6px;background:var(--lime);color:var(--lime-ink);font:700 10px var(--font-mono)}
-.health-rows{display:grid;gap:6px;font-size:11.5px}
-.health-row{display:flex;justify-content:space-between;gap:8px}
-.health-row span{color:var(--rail-muted)}
-.health-row strong{font-weight:600;color:var(--rail-ink)}
-
-/* Main Workspace */
-.workspace{display:flex;flex-direction:column;min-width:0}
-.topbar{
-  padding:18px 26px 12px;
-  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
-}
-.page-title-wrap{display:flex;align-items:center;gap:11px}
-.page-title{margin:0;font:700 21px/1.1 var(--font-display);letter-spacing:-.025em}
-.live-pill{
-  display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:var(--radius-pill);
-  background:var(--surface);border:1px solid var(--border);font:600 10.5px var(--font-mono);color:var(--ink-soft);
-}
-.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);position:relative}
-.dot.running{background:var(--ok);animation:pulseDot 1.3s ease-in-out infinite}
-.dot.off{background:var(--muted)}
-.dot.alert{background:var(--accent);animation:pulseAlert 1.3s ease-in-out infinite}
-@keyframes pulseDot{0%,100%{box-shadow:0 0 0 0 rgba(22,163,74,.55)}50%{box-shadow:0 0 0 6px rgba(22,163,74,0)}}
-@keyframes pulseAlert{0%,100%{box-shadow:0 0 0 0 rgba(249,87,43,.55)}50%{box-shadow:0 0 0 6px rgba(249,87,43,0)}}
-
-.top-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.icon-btn{
-  width:38px;height:38px;border-radius:50%;border:1px solid var(--border);
-  background:var(--surface);color:var(--ink);display:grid;place-items:center;box-shadow:var(--shadow);
-}
-.icon-btn:hover{background:var(--surface-strong);transform:translateY(-1px) rotate(12deg)}
-.icon-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
-.resume-btn{
-  height:38px;padding:0 15px;border-radius:var(--radius-pill);
-  border:1px solid var(--border-strong);background:var(--surface-strong);color:var(--ink);font:600 12px var(--font-body);
-}
-.resume-btn[hidden]{display:none!important}
-.reset-btn{
-  height:38px;padding:0 14px;border-radius:var(--radius-pill);
-  border:1px solid var(--border-strong);background:var(--surface);color:var(--ink-soft);
-  font:600 12px var(--font-body);display:inline-flex;align-items:center;gap:6px;
-  box-shadow:var(--shadow);
-}
-.reset-btn:hover:not(:disabled){border-color:var(--danger);color:var(--danger);background:var(--danger-soft);transform:translateY(-1px)}
-.reset-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-
-.kill-btn{
-  height:38px;padding:0 17px;border-radius:var(--radius-pill);border:none;background:var(--accent);color:#fff;
-  font:700 11.5px var(--font-mono);letter-spacing:.05em;
-  display:inline-flex;align-items:center;gap:7px;box-shadow:0 8px 20px rgba(249,87,43,.32);
-}
-.kill-btn:hover:not(:disabled){background:var(--accent-hover);transform:translateY(-1px);box-shadow:0 10px 24px rgba(249,87,43,.42)}
-.kill-btn:active:not(:disabled){transform:translateY(1px)}
-.kill-btn svg{width:12px;height:12px;fill:currentColor}
-
-main{flex:1;padding:6px 26px 26px;min-width:0}
-.screen{display:none}
-.screen.active{display:block;animation:fadeSlide .24s cubic-bezier(.22,1,.36,1) both}
-@keyframes fadeSlide{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-
-.demo-banner{
-  margin-bottom:14px;padding:8px 14px;border-radius:var(--radius-md);
-  background:var(--blue-soft);border:1px solid rgba(37,99,235,.2);
-  color:var(--ink);font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-}
-.demo-banner[hidden]{display:none!important}
-
-.kill-forensic{
-  margin-bottom:14px;padding:12px 16px;border-radius:var(--radius-lg);
-  background:var(--danger-soft);border:1px solid var(--danger);color:var(--danger);
-  font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-  animation:fadeSlide .2s ease both;
-}
-.kill-forensic[hidden]{display:none!important}
-.kill-forensic strong{font:700 12px var(--font-mono);letter-spacing:.03em}
-
-
-/* Overview 2-Column Layout */
-.overview-layout{
-  display:grid;grid-template-columns:minmax(0,1.42fr) minmax(320px,.95fr);
-  gap:16px;align-items:start;
-}
-.left-stack{display:grid;gap:16px;min-width:0}
-
-/* Cards */
-.card{
-  background:var(--surface);border:1px solid var(--border);
-  border-radius:var(--radius-xl);box-shadow:var(--shadow);
-  backdrop-filter:blur(16px);padding:18px 20px;min-width:0;
-  transition:border-color .2s ease,box-shadow .2s ease;
-}
-.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
-.card-title{margin:0;font:700 15px/1.2 var(--font-display);letter-spacing:-.01em}
-.card-sub{font:500 10.5px var(--font-mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-
-/* Intake Card */
-.intake-card.dragging{border-color:var(--accent);background:var(--accent-soft)}
-.intake-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
-.btn-primary{
-  height:40px;padding:0 17px;border-radius:var(--radius-pill);
-  border:none;background:var(--btn-dark-bg);color:var(--btn-dark-ink);font:600 13px var(--font-body);
-}
-.btn-primary:hover:not(:disabled){opacity:.9;transform:translateY(-1px)}
-.btn-secondary{
-  height:40px;padding:0 15px;border-radius:var(--radius-pill);
-  border:1px solid var(--border-strong);background:var(--surface-strong);color:var(--ink);font:600 13px var(--font-body);
-}
-.btn-secondary:hover:not(:disabled){background:var(--surface-hover);transform:translateY(-1px)}
-.drop-hint{font-size:11.5px;color:var(--muted);margin-top:9px}
-
-.status-line{
-  margin-top:12px;padding-top:11px;border-top:1px solid var(--border);
-  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
-  font-size:12px;color:var(--ink-soft);
-}
-.status-line.error{color:var(--danger)}
-
-.rail-wrap{display:flex;align-items:center;gap:7px;overflow-x:auto;margin-top:11px;padding-bottom:2px}
-.rail-wrap:empty{display:none}
-.step-chip{
-  flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;
-  padding:5px 10px;border-radius:var(--radius-pill);
-  background:var(--surface-soft);border:1px solid var(--border);
-  font:600 10px var(--font-mono);color:var(--ink-soft);
-  animation:popIn .2s ease both;
-}
-@keyframes popIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
-.step-chip i{width:6px;height:6px;border-radius:50%;background:var(--muted)}
-.step-chip.current{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
-.step-chip.current i{background:var(--accent);animation:pulseAlert 1.2s infinite}
-.step-chip.complete{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
-.step-chip.complete i{background:var(--ok)}
-
-/* 3-Column KPI Row */
-.kpi-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.kpi{
-  background:var(--surface);border:1px solid var(--border);
-  border-radius:var(--radius-lg);box-shadow:var(--shadow);
-  padding:15px 16px;display:flex;flex-direction:column;justify-content:space-between;min-height:108px;
-  transition:transform .16s ease,border-color .16s ease;
-}
-.kpi:hover{transform:translateY(-2px);border-color:var(--border-strong)}
-.kpi-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.kpi-label{font:600 11.5px var(--font-body);color:var(--muted)}
-.kpi-val{margin-top:6px;font:700 clamp(18px,1.8vw,24px)/1.1 var(--font-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.kpi-val.multi span{display:block}
-.kpi-foot{margin-top:6px;font:500 10.5px var(--font-mono);color:var(--muted)}
-.delta-pill{padding:2px 7px;border-radius:6px;background:var(--lime);color:var(--lime-ink);font:700 9.5px var(--font-mono)}
-.cost-bar{width:100%;height:4px;border-radius:99px;background:var(--border);overflow:hidden;margin-top:6px}
-.cost-fill{height:100%;width:0%;background:var(--accent);border-radius:99px;transition:width .4s ease}
-
-/* Mock Gmail Sandbox Card */
-.seg-toggle{
-  display:inline-flex;padding:3px;border-radius:var(--radius-pill);
-  background:var(--surface-soft);border:1px solid var(--border);
-}
-.seg-toggle button{
-  border:none;background:transparent;color:var(--muted);
-  padding:5px 12px;border-radius:var(--radius-pill);font:600 11.5px var(--font-body);
-}
-.seg-toggle button.active{background:var(--btn-dark-bg);color:var(--btn-dark-ink)}
-
-.mock-triggers{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:11px}
-.mock-btn{
-  height:34px;padding:0 12px;border-radius:var(--radius-pill);
-  border:1px solid var(--border-strong);background:var(--surface-strong);color:var(--ink);
-  font:600 11.5px var(--font-body);
-}
-.mock-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
-.mock-progress{margin-left:2px;font:500 10.5px var(--font-mono);font-variant-numeric:tabular-nums;opacity:.8}
-.mock-btn.trap{border-color:rgba(249,87,43,.35);color:var(--accent);background:var(--accent-soft)}
-.mock-btn.trap:hover:not(:disabled){background:var(--accent);color:#fff}
-.mock-note{font-size:11.5px;color:var(--ink-soft);min-height:18px;margin:0 0 12px}
-
-.mock-subtabs{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;
-  border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:10px;
-}
-.mock-tab-btns{display:flex;gap:6px}
-.mock-tab-btn{
-  border:none;background:transparent;color:var(--muted);
-  padding:5px 10px;border-radius:8px;font:600 12px var(--font-body);
-  display:inline-flex;align-items:center;gap:6px;
-}
-.mock-tab-btn.active{background:var(--surface-soft);color:var(--ink)}
-.mock-clear{border:none;background:transparent;color:var(--muted);font:500 11px var(--font-mono);padding:4px 6px}
-.mock-clear:hover{color:var(--danger)}
-
-.mock-list{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:310px;overflow-y:auto}
-.mock-item{
-  padding:10px 12px;border-radius:var(--radius-md);
-  background:var(--surface-soft);border:1px solid var(--border);
-  animation:popIn .2s ease both;
-}
-.mock-item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.mock-item-subj{font:600 12.5px/1.3 var(--font-body);color:var(--ink)}
-.mock-item-meta{margin-top:4px;font:500 10.5px var(--font-mono);color:var(--muted);overflow-wrap:anywhere}
-
-/* Tables & Badges */
-.table-wrap{overflow-x:auto}
-table.clean-table{width:100%;border-collapse:collapse;font-size:12.5px}
-table.clean-table th,table.clean-table td{padding:10px 9px;text-align:left;border-bottom:1px solid var(--border)}
-table.clean-table th{font:600 10px var(--font-mono);text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
-table.clean-table tr:last-child td{border-bottom:0}
-table.clean-table td:first-child{font-weight:600}
-table.clean-table tbody tr.clickable{cursor:pointer;transition:background .15s ease}
-table.clean-table tbody tr.clickable:hover{background:var(--surface-soft)}
-
-.badge{
-  display:inline-flex;align-items:center;padding:3px 8px;border-radius:var(--radius-pill);
-  font:600 9.5px var(--font-mono);letter-spacing:.03em;white-space:nowrap;flex-shrink:0;
-}
-.badge.ALLOW,.badge.clean,.badge.SEEN{background:var(--ok-soft);color:var(--ok)}
-.badge.DRAFT_ONLY,.badge.UNSEEN{background:var(--blue-soft);color:var(--blue)}
-.badge.REDACTED{background:var(--warn-soft);color:var(--warn)}
-.badge.BLOCK,.badge.KILLED,.badge.alert{background:var(--danger-soft);color:var(--danger)}
-.badge.neutral{background:var(--surface-soft);color:var(--ink-soft);border:1px solid var(--border)}
-
-/* Live Run Log, Reports, Approvals, Rules */
-.event-list{list-style:none;margin:0;padding:0;max-height:540px;overflow:auto}
-.event-item{padding:13px 4px 13px 20px;border-bottom:1px solid var(--border);position:relative;animation:fadeSlide .18s ease both}
-.event-item:last-child{border-bottom:0}
-.event-item::before{content:"";position:absolute;left:4px;top:19px;width:8px;height:8px;border-radius:50%;background:var(--muted)}
-.event-item[data-verdict="ALLOW"]::before{background:var(--ok)}
-.event-item[data-verdict="DRAFT_ONLY"]::before{background:var(--blue)}
-.event-item[data-verdict="REDACTED"]::before{background:var(--warn)}
-.event-item[data-verdict="BLOCK"]::before,.event-item[data-verdict="KILLED"]::before{background:var(--danger)}
-.event-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.event-state{font:700 13px var(--font-display)}
-.event-time{margin-left:auto;font:500 11px var(--font-mono);color:var(--muted)}
-.event-detail{margin:5px 0 0;color:var(--ink-soft);font-size:12px;white-space:pre-wrap}
-.event-code{display:inline-block;margin-top:6px;padding:3px 8px;border-radius:6px;background:var(--surface-soft);border:1px solid var(--border);font:500 11px var(--font-mono)}
-.tool-dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:8px 0 0;font:11px/1.5 var(--font-mono)}
-.tool-dl dt{color:var(--muted)}
-.tool-dl dd{margin:0;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
-
-.report-stack{display:grid;gap:14px}
-.report-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-xl);box-shadow:var(--shadow);overflow:hidden}
-.report-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;background:var(--surface-soft)}
-.report-head h3{margin:0;font:700 18px/1.15 var(--font-display)}
-.report-plan{margin:4px 0 0;color:var(--muted);font-size:12px}
-.report-price{text-align:right}
-.report-price strong{font:700 20px/1 var(--font-display);font-variant-numeric:tabular-nums}
-.report-price small{display:block;margin-top:4px;font:500 11px var(--font-mono);color:var(--muted)}
-.report-body{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(240px,.85fr)}
-.report-col{padding:16px 20px}
-.report-col+.report-col{border-left:1px solid var(--border)}
-.report-col h4{margin:0 0 10px;font:700 13px var(--font-display)}
-.report-foot{padding:13px 20px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.badges-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.findings-list{margin:10px 0 0;padding-left:16px;font-size:12px;color:var(--ink-soft)}
-.findings-list li+li{margin-top:4px}
-.draft-box{flex-basis:100%;margin-top:8px;padding:10px 12px;border-radius:var(--radius-md);border:1px solid var(--border);background:var(--surface-soft)}
-.draft-box summary{cursor:pointer;font:600 12px var(--font-body)}
-.draft-box pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 var(--font-body);margin:8px 0;color:var(--ink-soft)}
-.chip-btn{padding:7px 13px;border-radius:var(--radius-pill);border:1px solid var(--border-strong);background:var(--surface-strong);color:var(--ink);font:600 11px var(--font-body);display:inline-flex;align-items:center;gap:6px}
-.chip-btn:hover{background:var(--surface-hover);text-decoration:none}
-.chip-btn.approve{background:var(--ok);border-color:var(--ok);color:#fff}
-.chip-btn.reject{background:transparent;border-color:var(--danger);color:var(--danger)}
-
-.approval-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
-.approval-card{padding:16px 18px;border-radius:var(--radius-lg);border:1px solid var(--border);background:var(--surface-soft)}
-.approval-card strong{font:700 15px var(--font-display)}
-.approval-card p{margin:4px 0 10px;font-size:12px;color:var(--ink-soft)}
-.approval-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-.rules-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.rules-grid label{display:grid;gap:6px;font:600 12px var(--font-body);color:var(--ink-soft)}
-.rules-grid input{height:42px;padding:0 14px;border-radius:var(--radius-md);border:1px solid var(--border-strong);background:var(--surface-strong);color:var(--ink);font-variant-numeric:tabular-nums}
-.empty-state{padding:22px 14px;text-align:center;color:var(--muted);font-size:12.5px}
-.feedback{margin-top:10px;font-size:12px;color:var(--ok);min-height:18px}
-
-/* Floating Toast Notification */
-.toast-wrap{position:fixed;right:22px;bottom:22px;z-index:99;display:grid;gap:8px;pointer-events:none}
-.toast{
-  pointer-events:auto;
-  padding:11px 16px;border-radius:14px;
-  background:var(--btn-dark-bg);color:var(--btn-dark-ink);
-  font:600 12.5px var(--font-body);
-  box-shadow:0 14px 36px rgba(15,23,42,.28);
-  animation:fadeSlide .2s ease both;
-}
-.toast.danger{background:var(--accent);color:#fff}
-
-@media(max-width:1120px){.overview-layout{grid-template-columns:1fr}}
-@media(max-width:920px){
-  .app-frame{grid-template-columns:minmax(0,1fr);margin:0;border-radius:0;min-height:100vh}
-  .sidebar{min-width:0;padding:14px 16px;gap:12px}
-  .nav{display:flex;min-width:0;overflow-x:auto;gap:6px}
-  .nav a{flex:0 0 auto;height:36px;padding:0 12px}
-  .side-spacer,.health-card{display:none}
-}
-@media(max-width:680px){
-  .topbar,main{padding-left:14px;padding-right:14px}
-  .kpi-row,.rules-grid,.report-body{grid-template-columns:1fr}
-  .report-col+.report-col{border-left:0;border-top:1px solid var(--border)}
-}
-
+body{margin:0;background:var(--outer-bg);color:var(--ink);font:14px/1.45 var(--font-body);-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
-.report-col,.table-wrap,.overview-layout>*{min-width:0}
-.report-dialog{width:min(820px,calc(100% - 24px));max-height:90dvh;padding:0;color:var(--ink);background:var(--surface-strong);border:1px solid var(--border-strong);border-radius:var(--radius-lg)}
-.report-dialog::backdrop{background:#090c15ad}
-.dialog-head,.dialog-content{padding:14px 18px}
-.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--border)}
-.report-outcome,.vendor-trust,.halt-details{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 16px}
-.vendor-trust,.halt-details{border:1px solid var(--border-strong);padding:8px;border-radius:8px}
-.halt-details{display:block;color:var(--danger);overflow-wrap:anywhere}
-.halt-details p{margin:2px 0}
-.vendor-trust.trusted{color:var(--ok)}
-.popup-setting{display:flex;align-items:center;gap:8px;margin-top:14px}
-#clear-feedback{margin:8px 0}
-@media(max-width:680px){
-  .topbar{flex-wrap:wrap;align-items:flex-start;gap:10px}
-  .top-controls{flex-wrap:wrap;max-width:100%}
-  .card-head,.report-head{flex-wrap:wrap}
-  .report-price{text-align:left}
-  .toast-wrap{right:12px;left:12px;bottom:12px}
+button,input,select{font:inherit}
+button,a,input,summary,select{touch-action:manipulation}
+button,summary,select:enabled{cursor:pointer}
+button:disabled,select:disabled{cursor:not-allowed;opacity:.58}
+a{color:var(--blue);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+::selection{background:var(--btn-dark-bg);color:var(--btn-dark-ink)}
+.num,.kpi-val,.feature-price,.event-time{font-variant-numeric:tabular-nums}
+.app-frame{display:grid;grid-template-columns:clamp(166px,14.2vw,212px) minmax(0,1fr);min-height:100dvh}
+.sidebar{position:sticky;top:0;height:100dvh;min-width:0;border-right:1px solid var(--border);display:flex;flex-direction:column;padding:0 10px 16px;gap:8px;overflow:auto}
+.brand{height:var(--bar-height);display:flex;align-items:center;gap:9px;padding:0 10px;flex:none}
+.brand-mark,.icon-btn{width:30px;height:30px;border-radius:6px;background:var(--surface);color:var(--muted);display:grid;place-items:center}
+.brand-mark svg,.nav svg,.icon-btn svg,.reset-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.brand-mark svg{width:19px;height:19px}
+.brand-name{font-size:21px;font-weight:630;letter-spacing:-.035em}
+.nav{display:grid;gap:3px}
+.nav a{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:7px;color:var(--muted);text-decoration:none;font-size:14px}
+.nav a:hover,.nav a[aria-current=page]{background:var(--surface-soft);color:var(--ink)}
+.nav svg{width:16px;height:16px}
+.nav-badge{background:var(--surface-hover);color:var(--ink);border-radius:6px;padding:1px 8px;margin-left:auto;font-size:13px}
+.side-spacer{flex:1}.rail-settings,.health-row,.health-head{display:flex;align-items:center;gap:10px}
+.rail-settings{padding:0 4px;gap:6px;flex-wrap:wrap}.icon-btn{border:1px solid var(--border);width:35px;height:35px}
+.health-card{padding:10px 4px 0;border-top:1px solid var(--border);font-size:12px;color:var(--muted)}
+.health-head,.health-row{justify-content:space-between;gap:4px}.health-head{margin-bottom:6px;color:var(--ink-soft)}
+.health-row strong{font-weight:500}.secure-pill{color:var(--ok)}
+.workspace,.work-grid,main{min-width:0}
+.topbar{min-height:var(--bar-height);border-bottom:1px solid var(--border);padding:8px var(--gutter);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.seg-toggle{display:inline-flex;gap:2px;padding:3px;background:var(--surface);border:1px solid var(--border-strong);border-radius:10px}
+.seg-toggle button{background:transparent;border:0;border-radius:7px;padding:5px 11px;color:var(--muted);font-size:14px}
+.seg-toggle button.active{background:var(--btn-dark-bg);color:var(--btn-dark-ink)}
+.top-controls,.intake-actions,.approval-actions,.badges-row,.mock-triggers,.mock-tab-btns,.event-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.top-controls{gap:8px}
+button,.chip-btn{border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--surface-strong);color:var(--ink);transition:background .12s}
+button:hover:enabled,.chip-btn:hover{background:var(--surface-hover)}
+.btn-primary,.btn-secondary,.resume-btn,.reset-btn,.kill-btn,.mock-btn,.chip-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:33px;padding:5px 10px;text-decoration:none;font-weight:500}
+.btn-primary{background:var(--btn-dark-bg);color:var(--btn-dark-ink)}
+.btn-primary:hover:enabled{background:color-mix(in srgb,var(--btn-dark-bg) 85%,white)}
+.top-controls button{min-height:34px;font-size:13px;padding-inline:11px}
+.reset-btn svg,.kill-btn svg{width:14px;height:14px}.kill-btn svg{fill:currentColor}
+.kill-btn,.kill-btn:hover:enabled{color:var(--action-ink);background:var(--action-bg);border-color:color-mix(in srgb,var(--danger) 32%,var(--action-bg))}
+.live-pill{display:flex;align-items:center;gap:8px;background:var(--ok-soft);color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 32%,var(--ok-soft));padding:3px 9px;border-radius:99px;font-weight:550;font-size:12px}
+.live-pill:has(.alert){background:var(--warn-soft);color:var(--warn)}
+.dot{display:inline-block;width:9px;height:9px;background:var(--ok);border-radius:50%;flex:none}.dot.alert{background:var(--warn)}
+.dot.running{animation:pulse 1.2s ease-in-out infinite alternate}@keyframes pulse{to{opacity:.45}}
+.work-grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(212px,17.5vw,270px);min-height:calc(100dvh - var(--bar-height))}
+main{padding:var(--gutter)}
+.page-title{font-weight:570;font-size:23px;margin:0 0 14px;letter-spacing:-.03em}
+main:has(#screen-overview.active)>.page-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.screen{display:none}.screen.active{display:block}
+#screen-overview.active{display:grid;gap:16px}
+.card,.report-card,.bill-feature{min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-xl)}
+.card{padding:var(--gutter)}
+.card-head,.trace-header,.dialog-head,.mock-subtabs,.report-head,.feature-head,.feature-main,.kpi-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.card-head{margin-bottom:14px}.card-title,.dialog-head h2,.monitor-panel h2{margin:0;font-size:17px;line-height:1.3;font-weight:570;letter-spacing:-.022em}
+.card-sub,.kpi-foot,.report-note,.mock-progress,.mock-note,.drop-hint,.mock-item-meta,.ledger-summary,.event-time,.feedback{color:var(--muted);font-size:13px}
+.card-sub{overflow-wrap:anywhere}.ledger-summary strong{color:var(--ink-soft);margin-left:6px}.ledger-summary span+span::before{content:" / "}
+.bill-feature{padding:var(--gutter);display:grid;gap:14px}
+.feature-head{align-items:flex-start;flex-wrap:nowrap}.feature-head>div{min-width:0}
+.feature-head h2{margin:0;line-height:1.1;font-size:clamp(20px,1.65vw,26px);font-weight:600;letter-spacing:-.035em;overflow-wrap:anywhere}
+.feature-head p,.feature-main p{color:var(--muted);font-size:14px;margin:3px 0 0}
+.feature-price{font:500 clamp(28px,2.2vw,36px)/1.15 var(--font-mono);letter-spacing:-.035em;overflow-wrap:anywhere}
+.feature-price small{font-size:.62em;color:var(--ink-soft);letter-spacing:0}
+.feature-main .btn-primary{font-size:14px;padding:6px 12px}
+.feature-match{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px;padding-top:10px;border-top:1px solid var(--border);font-size:14px;color:var(--muted)}
+.feature-match small{flex-basis:100%;font-size:12px}.feature-match strong{color:var(--ink);font-weight:500}.feature-match mark{color:var(--warn);background:var(--warn-soft);padding:1px 5px;border-radius:4px}
+.kpi-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:16px;row-gap:12px;border-bottom:1px solid var(--border);padding:0 2px 14px}
+.kpi{min-width:0;display:flex;flex-direction:column;gap:4px}
+.kpi-label{color:var(--ink-soft);font-size:13px;text-decoration:none}.kpi-label:hover:is(a){text-decoration:underline}
+.kpi-val{font:500 clamp(20px,1.6vw,26px)/1.15 var(--font-mono);overflow-wrap:anywhere;letter-spacing:-.03em}.multi span{display:block}
+.cost-bar{height:3px;background:var(--border);max-width:85px;margin-bottom:4px}.cost-fill{width:0;height:100%;background:var(--ok)}
+.sandbox{min-width:0;border:1px dashed var(--border-strong);border-radius:10px;padding:var(--gutter)}
+.sandbox.dragging{outline:2px dashed var(--blue);background:var(--blue-soft)}
+.sandbox h2{margin-bottom:10px}.mock-triggers{gap:8px}.mock-btn{background:transparent;font-size:13px}
+.mock-note,.drop-hint{margin:8px 0}.mock-progress{font-variant-numeric:tabular-nums}
+.intake-actions{margin-top:14px}.status-line{color:var(--ink-soft);font-size:13px}.status-line.error,.feedback.error{color:var(--danger)}
+.mock-subtabs{border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:10px}
+.mock-tab-btn,.mock-clear{padding:6px 9px;background:transparent;border-color:transparent}.mock-tab-btn.active{background:var(--surface-soft);border-color:var(--border)}
+.mock-list,.event-list,.approval-list,.monitor-steps{list-style:none;padding:0;margin:0}.mock-list{max-height:310px;overflow:auto}
+.mock-item,.event-item{padding:12px 0;border-bottom:1px solid var(--border)}.mock-item:last-child,.event-item:last-child{border:0}
+.mock-item-top,.report-foot,.vendor-trust,.report-outcome{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.mock-item-meta,.event-detail,.tool-dl dd,.report-foot,.halt-details,.mock-item-subj{overflow-wrap:anywhere}
+.empty-state,.trace-status{color:var(--muted);margin:8px 0;padding:12px 0}.empty-state.card{padding:24px}
+.table-wrap{overflow:auto;min-width:0}.clean-table{width:100%;border-collapse:collapse;font-size:14px}.clean-table th,.clean-table td{padding:11px 9px;text-align:left;border-bottom:1px solid var(--border)}.clean-table th{font-weight:500;color:var(--muted)}.clean-table td a{color:inherit}
+.clickable{cursor:pointer}.clickable:hover{background:var(--surface-soft)}
+.badge,.step-chip,.event-code{display:inline-flex;align-items:center;gap:6px;border-radius:5px;border:1px solid var(--border);background:var(--surface-soft);color:var(--ink-soft);padding:2px 7px;font-size:12px;overflow-wrap:anywhere;max-width:100%}
+.badge.ALLOW,.badge.clean,.badge.SEEN,.step-chip.complete{background:var(--ok-soft);color:var(--ok)}
+.badge.BLOCK,.badge.KILLED,.badge.alert,.chip-btn.reject,.halt-details{color:var(--danger);background:var(--danger-soft)}
+.badge.REDACTED,.step-chip.current{color:var(--warn);background:var(--warn-soft)}
+.badge.DRAFT_ONLY,.badge.UNSEEN{color:var(--blue);background:var(--blue-soft)}.feature-head>.badge{padding:3px 9px;border-radius:99px;font-size:12px}
+.monitor-panel{position:sticky;top:0;align-self:start;min-width:0;min-height:calc(100dvh - var(--bar-height));padding:var(--gutter);border-left:1px solid var(--border);display:flex;flex-direction:column}
+.monitor-panel header{display:flex;align-items:center;gap:8px}
+.monitor-steps{margin:20px 0 12px}.monitor-steps:empty{margin:0}
+.monitor-steps li{display:grid;grid-template-columns:4.5em 10px 1fr;gap:9px;align-items:baseline;position:relative;min-height:40px;font-size:14px}
+.monitor-steps time{font-size:.87em;color:var(--muted);font-variant-numeric:tabular-nums}
+.monitor-steps li::before{content:"";grid-column:2;grid-row:1;align-self:start;margin-top:.5em;width:8px;height:8px;border-radius:50%;background:var(--border-strong)}
+.monitor-steps li:not(:last-child)::after{content:"";position:absolute;left:calc(4.5em + 12px);top:1.4em;bottom:.08em;border-left:1px solid var(--border-strong)}
+.monitor-steps li[data-state=COMPLETE]::before{background:var(--ok)}.monitor-steps li:is([data-state=FAILED],[data-state=KILLED],[data-state=BILL_BLOCKED])::before{background:var(--danger)}
+.monitor-steps time{grid-area:1/1}.monitor-steps li span{grid-area:1/3}
+#monitor-empty{margin-top:12px;color:var(--muted)}
+.monitor-panel footer{margin-top:auto;padding-top:12px;border-top:1px solid var(--border);display:grid;gap:5px;font-size:13px}.monitor-panel footer a{color:var(--ink-soft)}
+#overview-run-id{font:12px var(--font-mono);overflow-wrap:anywhere;color:var(--muted)}
+.report-stack,.approval-list{display:grid;gap:15px}.report-card{overflow:hidden}.report-head,.report-foot,.report-col,.approval-card,.dialog-head,.dialog-content{padding:14px 16px}
+.report-head,.dialog-head{border-bottom:1px solid var(--border)}.report-head h3,.report-col h4{margin:0}.report-head h3{font-size:18px}
+.report-plan,.report-price small{color:var(--muted)}.report-plan{margin:4px 0}.report-price strong,.report-price small{display:block}.report-price strong{font:500 24px var(--font-mono)}
+.report-body,.rules-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.report-col{min-width:0}.report-col+.report-col{border-left:1px solid var(--border)}.report-foot{justify-content:flex-start;border-top:1px solid var(--border);font-size:13px}
+.report-outcome,.vendor-trust,.halt-details{margin:12px 18px}.vendor-trust,.halt-details,.approval-card,.draft-box{border:1px solid var(--border);border-radius:8px;padding:12px}
+.draft-box{width:100%}.draft-box pre,.event-detail,.tool-dl dd{white-space:pre-wrap}.draft-box pre{overflow-wrap:anywhere;font:14px/1.5 var(--font-body)}
+.approval-card{background:var(--surface-soft)}.approval-card p{margin:6px 0 12px}.chip-btn.approve{background:var(--ok-soft);color:var(--ok)}
+.rules-grid{gap:16px}.rules-grid label,.trace-field{display:grid;gap:6px;font-size:14px;color:var(--ink-soft)}
+.rules-grid input,.trace-field select{min-width:0;width:100%;padding:8px 12px;min-height:43px;border:1px solid var(--border-strong);border-radius:7px;background:var(--outer-bg);color:var(--ink)}
+.popup-setting{display:flex;align-items:center;gap:9px;margin-top:16px}.popup-setting input{accent-color:var(--accent)}
+.trace-toolbar,.rail-wrap{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.trace-field{flex:1;min-width:min(100%,16rem);max-width:27rem}
+.trace-header{margin:20px 0 5px}.trace-status:empty,.feedback:empty,.rail-wrap:empty{display:none}
+.event-list{max-height:64vh;overflow:auto}.event-item{padding-left:14px;position:relative}.event-item::before{content:"";position:absolute;left:0;top:20px;background:var(--muted);width:6px;height:6px;border-radius:50%}
+.event-item[data-verdict=ALLOW]::before{background:var(--ok)}.event-item[data-verdict=BLOCK]::before,.event-item[data-verdict=KILLED]::before{background:var(--danger)}
+.event-time{margin-left:auto}.event-detail{margin:5px 0;color:var(--ink-soft)}.tool-dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;font:12px/1.55 var(--font-mono)}.tool-dl dd,.tool-dl dt{margin:0}.trace-payload summary{color:var(--ink-soft);font-size:13px}
+#trace-events{max-height:none}.rail-wrap{align-items:center;gap:5px;max-height:120px;overflow:auto}
+.report-dialog{width:min(820px,calc(100% - 24px));padding:0;max-height:90dvh;color:var(--ink);background:var(--surface);border:1px solid var(--border-strong);border-radius:12px}.report-dialog::backdrop{background:#090a0bc4}
+.dialog-head{position:sticky;top:0;background:var(--surface);z-index:1}.dialog-content{min-width:0}
+.demo-banner,.kill-forensic,#clear-feedback{padding:7px 11px;border:1px solid var(--border);border-radius:6px;margin:0 0 10px;background:var(--surface-soft);color:var(--ink-soft)}
+.kill-forensic{background:var(--danger-soft);color:var(--danger)}.toast-wrap{position:fixed;right:18px;bottom:18px;z-index:10;pointer-events:none;display:grid;gap:6px}
+.toast{border:1px solid var(--border-strong);padding:10px 15px;border-radius:8px;background:var(--surface-strong);color:var(--ink)}.toast.danger{color:var(--danger)}
+@media(max-width:1150px){
+  .app-frame{grid-template-columns:160px minmax(0,1fr)}.work-grid{grid-template-columns:minmax(0,1fr) 196px}
+  .kpi-row{gap:12px}.top-controls{gap:6px}.monitor-panel{padding:16px}
 }
+@media(max-width:950px){
+  .app-frame{grid-template-columns:minmax(0,1fr)}
+  .sidebar{position:static;height:auto;padding:10px 16px;display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--border);gap:10px}
+  .brand{height:auto;padding:0}.brand-mark{width:32px;height:32px}.brand-name{font-size:21px}
+  .rail-settings{margin-left:auto;padding:0}.side-spacer,.health-card{display:none}
+  .nav{order:1;display:flex;flex-wrap:wrap;flex-basis:100%;gap:4px}.nav a{font-size:14px;height:40px;padding:0 10px;gap:6px}
+  .topbar{min-height:64px;padding:10px 16px}.top-controls button{min-height:40px}
+}
+@media(max-width:740px){
+  .work-grid{display:flex;flex-direction:column}.monitor-panel{position:static;min-height:0;align-self:stretch;border-left:0;border-top:1px solid var(--border);padding:18px}.monitor-steps li{min-height:46px}
+  .rules-grid,.report-body{grid-template-columns:minmax(0,1fr)}.report-col+.report-col{border-left:0;border-top:1px solid var(--border)}
+  .nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.nav a{justify-content:center}
+  .feature-price{font-size:30px}.feature-head{flex-wrap:wrap}.feature-head .badge{font-size:12px}
+  .kpi-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kpi-val{font-size:18px}
+  .topbar{gap:9px}.seg-toggle button{padding:7px 11px}.top-controls{flex-wrap:wrap}
+  .top-controls button{padding:6px 10px}.sandbox,.card{padding:16px}
+}
+@media(max-width:390px){.nav a{padding:0 3px;font-size:12px}.feature-main{gap:16px}}
+@media(max-width:480px){
+  .kpi-row{grid-template-columns:minmax(0,1fr);gap:0;padding:0}
+  .kpi{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px 12px;padding:8px 0}
+  .kpi+.kpi{border-top:1px solid var(--border)}
+  .kpi> :last-child{grid-column:1/-1}.kpi .cost-bar{display:none}
+}
+@media(pointer:coarse){
+  .nav a,.seg-toggle button,.top-controls button,.btn-primary,.btn-secondary,.mock-btn,.chip-btn,.icon-btn{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -492,7 +198,7 @@ table.clean-table tbody tr.clickable:hover{background:var(--surface-soft)}
   <aside class="sidebar" aria-label="Primary navigation">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M4 20V5h3v15M17 20V5h3v15M7 8h10M7 17h10M10 8v9m4-9v9"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M4 19v-7h7v7zM4 8h11v11M8 4h12v15"/></svg>
       </div>
       <span class="brand-name">BillGate</span>
     </div>
@@ -510,7 +216,10 @@ table.clean-table tbody tr.clickable:hover{background:var(--surface-soft)}
         <svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h6M9 16h6"/></svg>
         Reports
       </a>
-      <a href="#traces" data-screen="traces">Audit Traces</a>
+      <a href="#traces" data-screen="traces">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10a8.5 8.5 0 1 1 .8 6M3 5v5h5M12 7.5V12l3.5 2"/></svg>
+        Audit Traces
+      </a>
       <a href="#approval-queue" data-screen="approvals">
         <svg viewBox="0 0 24 24"><path d="M12 3 4 6v5c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg>
         Approvals
@@ -518,11 +227,14 @@ table.clean-table tbody tr.clickable:hover{background:var(--surface-soft)}
       </a>
       <a href="#budget-rules" data-screen="rules">
         <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
-        Rules
+        Budget Rules
       </a>
     </nav>
 
     <div class="side-spacer"></div>
+    <div class="rail-settings"><button id="theme-toggle" class="icon-btn" type="button" title="Toggle light and dark mode" aria-label="Toggle light and dark mode">
+          <svg id="theme-icon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
+        </button><span id="connection-mode" class="badge neutral" role="status">Checking connection</span></div>
 
     <div class="health-card">
       <div class="health-head">
@@ -540,18 +252,16 @@ table.clean-table tbody tr.clickable:hover{background:var(--surface-soft)}
   <!-- RIGHT WORKSPACE -->
   <div class="workspace">
     <header class="topbar">
-      <div class="page-title-wrap">
-        <h1 id="page-title" class="page-title">Overview</h1>
-        <span class="live-pill"><i id="top-dot" class="dot"></i><span id="top-state">READY</span></span>
-      </div>
+      <div class="seg-toggle" role="group" aria-label="Mailbox mode">
+                <button id="mode-mock" type="button">Mock Gmail</button>
+                <button id="mode-real" type="button" class="active">Real Gmail</button>
+              </div>
       <div class="top-controls">
-        <span id="connection-mode" class="badge neutral" role="status">Checking connection</span>
-        <button id="theme-toggle" class="icon-btn" type="button" title="Toggle light and dark mode" aria-label="Toggle light and dark mode">
-          <svg id="theme-icon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
-        </button>
+        <span class="live-pill"><i id="top-dot" class="dot"></i><span id="top-state">READY</span></span>
+
         <button id="reset-ledger" class="reset-btn" type="button" title="Clear stored bills, reports, approvals and mock mail, and archive audit traces">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-          Reset Ledger
+          Clear DB
         </button>
         <button id="confirm-clear" class="reset-btn" type="button" hidden>Confirm Clear?</button>
         <button id="cancel-clear" class="reset-btn" type="button" hidden>Cancel</button>
@@ -563,7 +273,9 @@ table.clean-table tbody tr.clickable:hover{background:var(--surface-soft)}
       </div>
     </header>
 
+    <div class="work-grid">
     <main>
+      <h1 id="page-title" class="page-title">Overview</h1>
       <p id="clear-feedback" class="feedback" role="status" hidden></p>
 <div id="kill-forensic" class="kill-forensic" hidden>
         <div><strong>KILL SWITCH FORENSIC SNAPSHOT</strong> · <span id="kill-forensic-text"></span></div>
@@ -575,35 +287,27 @@ table.clean-table tbody tr.clickable:hover{background:var(--surface-soft)}
 
       <!-- SCREEN 1: OVERVIEW -->
       <section id="screen-overview" class="screen active">
-        <div class="overview-layout">
-          <div class="left-stack">
-            <section id="upload" class="card intake-card" aria-label="Watchdog intake">
-              <div class="intake-actions">
-                <button id="gmail" class="btn-primary" type="button">Run Gmail Watchdog Now</button>
-                <button id="upload-button" class="btn-secondary" type="button">Upload Test Bill</button>
-                <input id="file" type="file" accept=".pdf,.eml,.txt,.html,.htm,.csv,.jpg,.jpeg,.png,.webp" hidden>
-              </div>
-              <div class="drop-hint">Or drop a bill / statement here (PDF, EML, HTML, CSV, TXT, image · max 15 MiB)</div>
-              <div id="status" class="status-line" role="status" aria-live="polite">
-                <span id="status-text">Loading dashboard…</span>
-                <span id="overview-run-id" class="card-sub"></span>
-              </div>
-              <div id="overview-rail" class="rail-wrap" aria-label="Live pipeline steps"></div>
-            </section>
-
+        <article id="featured-bill" class="bill-feature" aria-labelledby="featured-vendor">
+          <div class="feature-head"><div><h2 id="featured-vendor">No bills reviewed yet</h2><p id="featured-plan">Upload a bill or run the Gmail watchdog to get started.</p></div>
+            <span id="featured-status" class="badge neutral" hidden></span></div>
+          <div id="featured-start" class="intake-actions"><button type="button" class="btn-primary" id="first-upload">Upload a bill</button><a class="chip-btn" href="#upload" id="first-sample">Choose a sample</a></div>
+          <div id="featured-main" class="feature-main" hidden><div><div class="feature-price"><span id="featured-amount">—</span><small id="featured-cycle"></small></div>
+            <p id="featured-date"></p></div><button id="featured-open" class="btn-primary" type="button" hidden>View Report</button></div>
+          <div id="featured-match" class="feature-match" hidden></div>
+        </article>
             <section class="kpi-row" aria-label="Key metrics">
               <article class="kpi">
-                <div class="kpi-top"><span class="kpi-label">Monthly Burn</span><span class="card-sub">LIVE</span></div>
+                <div class="kpi-top"><span class="kpi-label">Monthly Burn</span></div>
                 <div id="monthly" class="kpi-val multi">—</div>
                 <div class="kpi-foot">Annual: <strong id="annual" class="num">—</strong></div>
               </article>
               <article class="kpi">
-                <div class="kpi-top"><span class="kpi-label">Est. Savings</span><span class="delta-pill">Plans</span></div>
-                <div id="savings" class="kpi-val multi">—</div>
-                <div class="kpi-foot"><strong id="count">—</strong> bills analyzed</div>
+                <div class="kpi-top"><a href="#approval-queue" data-go="approvals" class="kpi-label">Pending Approvals</a></div>
+                <div id="metric-pending" class="kpi-val">—</div>
+                <div class="kpi-foot"><strong id="count">—</strong> <span id="bill-count-label">bills analyzed</span></div>
               </article>
               <article class="kpi">
-                <div class="kpi-top"><span class="kpi-label">Run Cost</span><span class="card-sub">$0.25 CAP</span></div>
+                <div class="kpi-top"><span class="kpi-label">Last Run Cost</span></div>
                 <div id="cost" class="kpi-val">$0.000000</div>
                 <div>
                   <div class="cost-bar"><div id="cost-fill" class="cost-fill"></div></div>
@@ -612,25 +316,8 @@ table.clean-table tbody tr.clickable:hover{background:var(--surface-soft)}
               </article>
             </section>
 
-            <section class="card">
-              <div class="card-head">
-                <h2 class="card-title">Latest Bills</h2>
-                <div class="approval-actions"><a href="/export/csv" class="chip-btn" download>Export CSV</a><a href="#reports" data-go="reports" class="chip-btn">All reports</a></div>
-              </div>
-              <div id="overview-bills" class="table-wrap"><p class="empty-state">Loading bill history…</p></div>
-            </section>
-          </div>
-
-          <!-- RIGHT COLUMN: MOCK GMAIL SANDBOX -->
-          <section class="card" aria-label="Mock Gmail Sandbox">
-            <div class="card-head">
-              <h2 class="card-title">Mock Gmail Sandbox</h2>
-              <div class="seg-toggle" role="group" aria-label="Mailbox mode">
-                <button id="mode-mock" type="button">Mock Gmail</button>
-                <button id="mode-real" type="button" class="active">Real Gmail</button>
-              </div>
-            </div>
-
+        <section class="sandbox" id="upload" aria-label="Watchdog intake and test sandbox">
+          <h2 class="card-title">Test Sandbox</h2>
             <div class="mock-triggers">
               <button class="mock-btn" type="button" data-mock-send="hike">Send Hike Bill</button>
               <button class="mock-btn" type="button" data-mock-send="trial">Send Trial Bill <span id="mock-trial-progress" class="mock-progress">(0/3)</span></button>
@@ -638,8 +325,20 @@ table.clean-table tbody tr.clickable:hover{background:var(--surface-soft)}
               <button class="mock-btn" type="button" data-mock-send="duplicate">Send Duplicate</button>
               <button class="mock-btn trap" type="button" data-mock-send="trap">Send Trap Bill <span id="mock-trap-progress" class="mock-progress">(0/4)</span></button>
             </div>
-            <p id="mock-note" class="mock-note" role="status">Switch to Mock Gmail to run zero-key demos without real IMAP credentials.</p>
+            <p id="mock-note" class="mock-note" role="status">Queue a sample bill, then run the Gmail watchdog.</p>
 
+              <div class="intake-actions">
+                <button id="gmail" class="btn-primary" type="button">Run Gmail Watchdog Now</button>
+                <button id="upload-button" class="btn-secondary" type="button">Upload Test Bill</button>
+                <input id="file" type="file" accept=".pdf,.eml,.txt,.html,.htm,.csv,.jpg,.jpeg,.png,.webp" hidden>
+              </div>
+              <div class="drop-hint">Or drop a bill / statement here (PDF, EML, HTML, CSV, TXT, image · max 15 MiB)</div>
+              <div id="status" class="status-line" role="status" aria-live="polite">
+                <span id="status-text">Loading dashboard…</span>
+
+              </div>
+        </section>
+        <section class="card mailbox-card" aria-label="Mailbox and renewals">
             <div class="mock-subtabs">
               <div class="mock-tab-btns" style="flex-wrap:wrap">
                 <button id="tab-inbox" class="mock-tab-btn active" type="button">Inbox <span id="mock-inbox-count" class="badge neutral">0</span></button>
@@ -654,8 +353,15 @@ table.clean-table tbody tr.clickable:hover{background:var(--surface-soft)}
             <ul id="mock-drafts-list" class="mock-list" hidden><li class="empty-state">No approved drafts yet.</li></ul>
             <ul id="radar-list" class="mock-list" hidden><li class="empty-state">No upcoming renewals.</li></ul>
             <ul id="switches-list" class="mock-list" hidden><li class="empty-state">No switch forms staged yet.</li></ul>
-          </section>
-        </div>
+        </section>
+            <section class="card">
+              <div class="card-head">
+                <h2 class="card-title">Latest Bills</h2>
+                <div class="approval-actions"><a href="/export/csv" class="chip-btn" download>Export CSV</a><a href="#reports" data-go="reports" class="chip-btn">All reports</a></div>
+              </div>
+              <p class="ledger-summary">Estimated annual savings <strong id="savings">—</strong></p>
+              <div id="overview-bills" class="table-wrap"><p class="empty-state">Loading bill history…</p></div>
+            </section>
       </section>
 
       <!-- SCREEN 2: LIVE RUN -->
@@ -721,19 +427,31 @@ table.clean-table tbody tr.clickable:hover{background:var(--surface-soft)}
           </div>
         </div>
       </section>
-    <section id="screen-traces" class="screen" aria-labelledby="traces-title">
-      <div class="card-head"><div><h1 id="traces-title">Audit <em>Traces</em></h1></div></div>
-      <section class="card">
-        <div class="card-head">
-          <label for="trace-select">Audit run</label>
-          <select id="trace-select" class="chip-btn"><option value="">Choose a run</option></select>
-          <button id="trace-refresh" class="chip-btn" type="button">Refresh</button>
+      <section id="screen-traces" class="screen" aria-labelledby="page-title">
+        <div class="card">
+          <div class="trace-toolbar">
+            <label class="trace-field" for="trace-select">Saved run
+              <select id="trace-select" disabled><option value="">Loading runs…</option></select>
+            </label>
+            <button id="trace-refresh" class="btn-secondary" type="button">Refresh runs</button>
+          </div>
+          <div class="trace-header">
+            <h2 class="card-title">Run timeline</h2>
+            <span id="trace-count" class="card-sub" role="status"></span>
+          </div>
+          <p id="trace-status" class="trace-status" role="status"></p>
+          <ol id="trace-events" class="event-list" aria-label="Saved run timeline" hidden></ol>
         </div>
-        <p id="trace-status" class="empty-state" role="status">Choose a run to view its timeline.</p>
-        <ol id="trace-events" class="event-list" aria-label="Saved run timeline" hidden></ol>
       </section>
-    </section>
     </main>
+    <aside class="monitor-panel" aria-labelledby="monitor-title">
+      <header><h2 id="monitor-title">Live Monitoring</h2><i id="monitor-dot" class="dot" aria-hidden="true"></i></header>
+      <ol id="monitor-steps" class="monitor-steps" aria-label="Latest run milestones"></ol>
+      <p id="monitor-empty">Waiting for the first run.</p>
+      <footer><a href="#live" data-go="live">Open live run <span aria-hidden="true">↗</span></a>
+        <span id="overview-run-id" title="Run ID">No run selected</span></footer>
+    </aside>
+    </div>
   </div>
 </div>
 <div id="toasts" class="toast-wrap" aria-live="polite"></div>
@@ -788,8 +506,8 @@ function applyTheme(theme) {
     : '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>';
 }
 (() => {
-  let saved = "light";
-  try { saved = localStorage.getItem("billguard_theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (_) {}
+  let saved = "dark";
+  try { saved = localStorage.getItem("billguard_theme") || "dark"; } catch (_) {}
   applyTheme(saved);
 })();
 byId("theme-toggle").addEventListener("click", () => {
@@ -806,7 +524,7 @@ function selectScreen(name) {
     if (a.dataset.screen === target) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
-  if(target==="traces" && location.protocol!=="file:")void loadTraces();
+  if (target === "traces") void loadTraces();
   window.scrollTo(0,0);
   byId("page-title").textContent = screenNames[target];
   document.title = `${screenNames[target]} · BillGate`;
@@ -847,13 +565,15 @@ function syncControls(active) {
   busy = active;
   byId("gmail").disabled = active || paused || resetting;
   byId("upload-button").disabled = active || paused || resetting;
+  byId("first-upload").disabled = byId("upload-button").disabled;
   byId("kill").disabled = paused && !active;
   byId("resume").hidden = !paused;
 }
 function setRunStatus(active = false) {
-  const label = active ? "RUNNING" : paused && runExitCode !== 130 ? "PAUSED" : "READY";
+  const label = active ? "RUNNING" : paused ? "PAUSED" : "READY";
   byId("top-state").textContent = label;
   byId("side-state").textContent = label;
+  byId("monitor-dot").className = "dot " + (active ? "running" : paused ? "alert" : "off");
   byId("top-dot").className = `dot ${active ? "running" : paused ? "alert" : "off"}`;
 }
 
@@ -1043,7 +763,7 @@ function queuePreviewBill(kind) {
   const count = mockState.progress[kind];
   if (count && count.sent >= count.total) {
     const label = kind === "trap" ? "security trap scenarios" : `sample ${kind} bills`;
-    return {status:"NOT_QUEUED", message:`All ${count.total} ${label} sent — click Reset Ledger to replay`};
+    return {status:"NOT_QUEUED", message:`All ${count.total} ${label} sent — click Clear DB to replay`};
   }
   const normalsSent = mockState.progress.normal.sent;
   if (kind === "duplicate" && !normalsSent) {
@@ -1133,10 +853,15 @@ function eventRow(event,historical=false) {
   const fields = [];
   if (event.arguments && Object.keys(event.arguments).length) fields.push(["args", event.arguments]);
   if (event.tool_result && Object.keys(event.tool_result).length) fields.push(["result", event.tool_result]);
+  const payload = historical && fields.length ? node("details", undefined, "trace-payload") : null;
+  if (payload) {
+    payload.append(node("summary", "Tool details"));
+    row.append(payload);
+  }
   for (const [label, data] of fields) {
     const dl = node("dl", undefined, "tool-dl");
     dl.append(node("dt", label), node("dd", typeof data === "string" ? data : JSON.stringify(data, null, 2)));
-    row.append(dl);
+    (payload || row).append(dl);
   }
   if(historical)row.append(node("p",`${Number(event.tokens_used||0).toLocaleString()} tokens · $${Number(event.cost_usd||0).toFixed(6)}`,"card-sub"));
   return row;
@@ -1159,9 +884,38 @@ function renderEvent(event) {
   }
 }
 
+function renderMonitor() {
+  const labels = {
+    INGEST:"Intake started", DEDUPLICATE:"Duplicate check", FIREWALL_SCAN:"Firewall scan",
+    EXTRACT_BILL_JSON:"Bill extraction", PROVENANCE_CHECK:"Source check",
+    BILL_MATH_AUDIT:"Amount check", LEDGER_ANOMALY_CHECK:"Ledger review",
+    FIND_CHEAPER_PLANS:"Plan comparison", POLICY_CHECK:"Policy check",
+    EXECUTE_ACTIONS:"Prepare actions", DOCUMENT_REVIEW:"Document review", BILL_BLOCKED:"Bill blocked",
+    COMPLETE:"Run complete", FAILED:"Run failed", KILLED:"Run stopped"
+  };
+  const milestones = new Map();
+  for (const event of eventsReceived) {
+    if (labels[event.state] && !milestones.has(event.state)) milestones.set(event.state, event);
+  }
+  const steps = Array.from(milestones.values());
+  const rows = (steps.length > 6 ? [steps[0], ...steps.slice(-5)] : steps).map(event => {
+    const row = node("li"), time = node("time");
+    if (event.utc_ts && Number.isFinite(Date.parse(event.utc_ts))) {
+      time.dateTime = event.utc_ts;
+      time.textContent = new Date(event.utc_ts).toLocaleTimeString(undefined, {hour12:false});
+    }
+    row.dataset.state = event.state;
+    row.append(time, node("span", labels[event.state]));
+    return row;
+  });
+  byId("monitor-steps").replaceChildren(...rows);
+  byId("monitor-empty").hidden = rows.length > 0;
+}
+
 function renderRails() {
   const states = eventsReceived.map(e => e.state).filter(Boolean);
-  for (const target of ["overview-rail", "live-rail"]) {
+  renderMonitor();
+  for (const target of ["live-rail"]) {
     const rail = byId(target);
     if (!states.length) { rail.replaceChildren(); continue; }
     rail.replaceChildren(...states.map((state, i) => {
@@ -1176,6 +930,7 @@ function renderRails() {
 }
 
 function resetRunView(id, active) {
+  if (byId("confirm-clear").hidden) byId("clear-feedback").hidden = true;
   refreshVersion++;
   if (stream) stream.close();
   stream = null;
@@ -1371,7 +1126,7 @@ byId("confirm-clear").addEventListener("click",async()=>{
   const feedback=byId("clear-feedback");
   if(previewMode){
     clearReportPopup();
-    showTraceChoices([]);
+    clearRunView();
     loadPreviewState();
     showClearConfirmation(false);
     feedback.textContent="Reloaded the simulated preview.";
@@ -1384,7 +1139,6 @@ byId("confirm-clear").addEventListener("click",async()=>{
     await request("/reset",{method:"POST"});
     clearReportPopup();
     hiddenApprovals.clear();trustedVendors.clear();showAllBills=false;
-    showTraceChoices([]);
     void loadTraces();
     clearRunView();
     feedback.textContent="Local records cleared.";
@@ -1549,6 +1303,7 @@ function haltDetails(report){
   const details=node("div",undefined,"halt-details");
   details.append(node("p",`${report.status==="FAILED"?"Failed":"Blocked"} at: ${report.blocked_stage||"Unknown stage"}`),
                  node("p",`Reason: ${report.blocked_reason||"No reason recorded"}`));
+  if(report.blocked_stage==="FIREWALL_SCAN" && report.note)details.append(node("p",report.note));
   if(report.retryable)details.append(node("p","The inbox will retry this bill on a later poll."));
   return details;
 }
@@ -1614,6 +1369,7 @@ function openReport(id,report){
 }
 popupPref.addEventListener("change",async()=>{
   const desired=popupPref.checked;
+  if (previewMode) { byId("rules-feedback").textContent = "Preview preference updated."; return; }
   popupSaving=true;popupPref.disabled=true;byId("save-rules").disabled=true;
   try{
     const rules=await request("/rules");
@@ -1735,6 +1491,46 @@ function renderReport(report, includeViewButton = false) {
   return card;
 }
 
+function showFeaturedBill(report) {
+  const bill = report?.bill || {};
+  const status = report?.status;
+  const issue = findingLabel(report) || report?.anomalies?.flags?.[0]?.replaceAll("_", " ");
+  const halted = status === "BLOCKED" || status === "FAILED";
+  byId("featured-vendor").textContent = bill.vendor || (report ? "Latest run report" : "No bills reviewed yet");
+  byId("featured-plan").textContent = bill.plan_name || (report ? report.blocked_reason?.replaceAll("_", " ") || "" : "Upload a bill or run the Gmail watchdog to get started.");
+  const badge = byId("featured-status");
+  badge.hidden = !report;
+  badge.textContent = halted ? status : issue || (bill.vendor ? "CLEAN" : status || "REVIEW");
+  badge.className = "badge " + (halted ? "BLOCK" : issue ? "REDACTED" : bill.vendor ? "ALLOW" : "neutral");
+  const currency = bill.currency || "INR";
+  byId("featured-amount").textContent = bill.amount == null ? "—" : money(bill.amount, currency);
+  const cycles = {monthly:"/mo", annual:"/yr", yearly:"/yr", weekly:"/wk", quarterly:"/quarter"};
+  byId("featured-cycle").textContent = bill.amount == null ? "" : cycles[bill.billing_cycle] || (bill.billing_cycle || "").replaceAll("_", " ");
+  const due = bill.is_free_trial ? bill.trial_end_date || bill.renewal_date : bill.renewal_date;
+  byId("featured-date").textContent = due ? (bill.is_free_trial ? "Trial ends " : "Due ") + dateText(due) : "";
+  byId("featured-open").hidden = !report;
+  byId("featured-main").hidden = !report;
+  byId("featured-start").hidden = Boolean(report);
+  const match = byId("featured-match");
+  const offer = !halted && report?.cheaper_plans?.find(plan => plan.annual_savings > 0);
+  match.replaceChildren();
+  match.hidden = !offer;
+  if (offer) {
+    match.append(node("strong", "Cheaper plan found"), node("span", [offer.provider, offer.plan_name].filter(Boolean).join(" · ") + " " + money(offer.monthly_price, currency) + "/mo"),
+      node("mark", "Save " + money(offer.annual_savings, currency) + "/yr"));
+    if (offer.source === "sandbox_fallback") match.append(node("small", "Bundled reference price"));
+  }
+}
+byId("first-upload").addEventListener("click", () => byId("upload-button").click());
+byId("first-sample").addEventListener("click", event => {
+  event.preventDefault();
+  document.querySelector("[data-mock-send=normal]").focus();
+});
+byId("featured-open").addEventListener("click", () => {
+  const report = recentReports[0];
+  if (report) openReport(reportRunId(report), report);
+});
+
 function showBills(reports) {
   recentReports = reports;
   const signature=JSON.stringify([showAllBills,reports]);
@@ -1747,6 +1543,7 @@ function showBills(reports) {
   const visible = showAllBills ? reports : reports.slice(0, 3);
   byId("bills").replaceChildren(...visible.map(report => renderReport(report, true)));
   reportsSignature=signature;
+  showFeaturedBill(reports[0]);
 }
 
 function showOverviewBills(center, reports) {
@@ -1756,6 +1553,7 @@ function showOverviewBills(center, reports) {
     return;
   }
   byId("count").textContent = center.bill_count.toLocaleString();
+  byId("bill-count-label").textContent = center.bill_count === 1 ? "bill analyzed" : "bills analyzed";
   const linked = new Map(reports.map(r => [r.id, r]));
   const rows = center.recent_bills.slice(0, 5).map(bill => {
     const report = linked.get(bill.message_id);
@@ -1778,7 +1576,9 @@ function showOverviewBills(center, reports) {
     row.className = "clickable";
     row.title = "Open full analysis report";
     row.addEventListener("click", () => selectScreen("reports"));
-    row.insertCell().textContent = bill.vendor || "Unknown vendor";
+    const vendor = node("a", bill.vendor || "Unknown vendor");
+    vendor.href = "#reports";
+    row.insertCell().append(vendor);
     row.insertCell().textContent = bill.amount == null ? "—" : money(bill.amount, bill.currency || "INR");
     row.insertCell().textContent = bill.cycle || "—";
     row.insertCell().append(node("span", status, `badge ${css}`));
@@ -1788,6 +1588,7 @@ function showOverviewBills(center, reports) {
 byId("show-all-bills").addEventListener("click", () => { showAllBills = !showAllBills; showBills(recentReports); });
 
 function updatePendingCounts(n) {
+  byId("metric-pending").textContent = n;
   byId("approval-count").textContent = n;
   byId("approval-count").hidden = !n;
   byId("pending-count-label").textContent = `${n} WAITING`;
@@ -1803,58 +1604,107 @@ function setCurrencyMetric(id, items) {
   el.replaceChildren(...items.map(i => node("span", money(i.amount, i.currency))));
 }
 
-function showTraceChoices(files){
-  const select=byId("trace-select"), status=byId("trace-status"), timeline=byId("trace-events");
-  const previous=select.value;
-  select.replaceChildren(new Option(files.length?"Choose a run":"No traces yet",""),
-                         ...files.map(file=>new Option(file.filename,file.filename)));
-  select.disabled=!files.length;
-  if(files.some(file=>file.filename===previous))select.value=previous;
-  if(!select.value){
-    timeline.replaceChildren();
-    timeline.hidden=true;
-    status.hidden=false;
-    status.textContent=files.length?"Choose a run to view its timeline.":"No traces yet";
-  }
-}
-async function loadTraces(){
-  const version=++traceVersion, select=byId("trace-select"), status=byId("trace-status");
-  select.disabled=true;
-  try{
-    const files=await request("/traces",{cache:"no-store"});
-    if(version!==traceVersion)return;
-    showTraceChoices(files);
-    if(select.value)await loadTrace();
-  }catch(error){
-    if(version===traceVersion){
-      select.disabled=select.options.length<=1;
-      status.hidden=false;
-      status.textContent=error.message;
+function traceLabel(filename, formatter) {
+  const stem = filename.replace(/^run_/i, "").replace(/\.jsonl?$/i, "");
+  const stamp = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(?:_|$)/.exec(stem);
+  if (stamp) {
+    const [, year, month, day, hour, minute, second] = stamp;
+    const iso = `${year}-${month}-${day}T${hour}:${minute}:${second}Z`;
+    const date = new Date(iso);
+    if (Number.isFinite(date.getTime()) && date.toISOString().startsWith(iso.slice(0, 19))) {
+      return formatter.format(date);
     }
   }
+  const words = stem.replace(/[^a-z0-9]+/gi, " ").trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : "Saved run";
 }
-async function loadTrace(){
-  const version=++traceVersion, name=byId("trace-select").value;
-  const timeline=byId("trace-events"), status=byId("trace-status");
-  timeline.hidden=true;
-  timeline.replaceChildren();
-  status.hidden=false;
-  status.textContent=name?"Loading timeline…":"Choose a run to view its timeline.";
-  if(!name)return;
-  try{
-    const report=await request("/traces/"+encodeURIComponent(name),{cache:"no-store"});
-    if(version!==traceVersion)return;
-    for(const event of report.events)timeline.append(eventRow(event,true));
-    timeline.scrollTop=0;
-    timeline.hidden=report.events.length===0;
-    status.hidden=!timeline.hidden;
-    status.textContent="No complete events in this trace.";
-  }catch(error){
-    if(version===traceVersion)status.textContent=error.message;
+
+function traceChoices(files) {
+  const formatter = new Intl.DateTimeFormat(undefined, {
+    year:"numeric", month:"short", day:"numeric", hour:"numeric", minute:"2-digit", second:"2-digit",
+    timeZoneName:"short"
+  });
+  const groups = new Map();
+  const choices = files.map(({filename}) => {
+    const label = traceLabel(filename, formatter);
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(filename);
+    return {filename, label};
+  });
+  // The API orders by last modification. Keep same-second runs identifiable after a refresh.
+  const suffixes = new Map();
+  for (const group of groups.values()) {
+    if (group.length > 1) group.sort().forEach((name, i) => suffixes.set(name, i + 1));
+  }
+  return choices.map(({filename, label}) => new Option(
+    suffixes.has(filename) ? `Run ${suffixes.get(filename)} · ${label}` : label, filename
+  ));
+}
+
+function traceMessage(text) {
+  byId("trace-count").textContent = "";
+  byId("trace-events").hidden = true;
+  byId("trace-events").replaceChildren();
+  byId("trace-status").textContent = text;
+}
+
+async function loadTraces() {
+  const version = ++traceVersion;
+  const select = byId("trace-select"), refresh = byId("trace-refresh");
+  const previous = select.value;
+  select.disabled = true;
+  refresh.disabled = true;
+  if (location.protocol === "file:") {
+    select.replaceChildren(new Option("Local server required", ""));
+    traceMessage("Open the local dashboard server to browse saved runs.");
+    return;
+  }
+  traceMessage("Loading saved runs…");
+  try {
+    const files = await request("/traces", {cache:"no-store"});
+    if (version !== traceVersion) return;
+    refresh.disabled = false;
+    if (!files.length) {
+      select.replaceChildren(new Option("No saved runs", ""));
+      traceMessage("Run the agent on a bill to see its audit timeline here.");
+      return;
+    }
+    select.replaceChildren(...traceChoices(files));
+    if (files.some(file => file.filename === previous)) select.value = previous;
+    select.disabled = false;
+    void loadTrace();
+  } catch {
+    if (version !== traceVersion) return;
+    refresh.disabled = false;
+    if (!previous) select.replaceChildren(new Option("Runs unavailable", ""));
+    select.disabled = !previous;
+    traceMessage("Couldn’t load saved runs. Use Refresh runs to try again.");
   }
 }
-byId("trace-select").addEventListener("change",loadTrace);
-byId("trace-refresh").addEventListener("click",loadTraces);
+
+async function loadTrace() {
+  const version = ++traceVersion, name = byId("trace-select").value;
+  const timeline = byId("trace-events");
+  traceMessage("Loading timeline…");
+  try {
+    const report = await request("/traces/" + encodeURIComponent(name), {cache:"no-store"});
+    if (version !== traceVersion) return;
+    if (!report.events.length) {
+      traceMessage("This run has no complete events yet. Refresh runs to check again.");
+      return;
+    }
+    const rows = document.createDocumentFragment();
+    for (const event of report.events) rows.append(eventRow(event, true));
+    timeline.replaceChildren(rows);
+    timeline.hidden = false;
+    byId("trace-status").textContent = "";
+    byId("trace-count").textContent = `${report.events.length} ${report.events.length === 1 ? "event" : "events"}`;
+  } catch {
+    if (version === traceVersion) traceMessage("Couldn’t load this timeline. Refresh runs to try again.");
+  }
+}
+byId("trace-select").addEventListener("change", loadTrace);
+byId("trace-refresh").addEventListener("click", loadTraces);
 
 async function refreshMockMail(){
   const version = ++mockRefreshVersion;
@@ -1916,6 +1766,7 @@ async function refresh() {
 function loadPreviewState() {
   previewMode = true;
   byId("demo-banner").hidden = false;
+  byId("connection-mode").textContent = "Simulated mailbox";
   setCurrencyMetric("monthly", [{currency:"INR", amount:2498}]);
   byId("annual").textContent = money(29976, "INR");
   setCurrencyMetric("savings", [{currency:"INR", amount:4800}]);

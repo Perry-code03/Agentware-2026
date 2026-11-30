@@ -11,7 +11,8 @@ Agentware 2026 awards up to **+4 bonus points** (+1 each) on top of the 5-point 
   - Strips hidden HTML (`display:none`, `visibility:hidden`, `opacity:0`, `font-size:0`).
   - Redacts prompt-injection strings (`ignore previous instructions`, `system prompt`, `pay immediately`, `wire transfer`, `send .env`, `auto-approve`) to `[REDACTED_INJECTION]`.
   - For text emails and PDFs with readable text, sanitizes the invoice text on the host and wraps it in untrusted-data delimiters before Gemini extraction.
-  - For an image or scanned PDF that requires transcription, uploads the original file to Gemini Vision first. The file can contain personal details. BillGate treats the returned text as untrusted and scans it locally before it makes tool or action decisions. A malicious-content verdict blocks the bill at the firewall.
+  - For an image or scanned PDF, BillGate tries local OCR and scans the transcript. An unreadable scan goes to human review unless the operator explicitly enables cloud vision. [OCR privacy controls](SAFETY.md)
+- When the firewall blocks a document, recognized statements, tariff comparisons, transcripts and arithmetic discrepancies can still generate a local review summary. Other recognizable invoices can show the printed amount as unverified in the blocked report. The financial workflow stays blocked.
 - **Local actions only:** Skips outbound Telegram run reports for completed bills, blocked bills, and failures. Records `telegram_skipped` with reason `local_actions_only` in the run trace.
 
 ## 2. Live Monitoring (+1 Point) — `src/monitor.py`

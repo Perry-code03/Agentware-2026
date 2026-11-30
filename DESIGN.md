@@ -59,3 +59,6 @@ One JSON object per line, append-only:
   - Prominent red **KILL SWITCH** button (`POST /kill`)
   - Live step-by-step event log with color-coded policy badges (`ALLOW`, `DRAFT_ONLY`, `BLOCK`, `REDACTED`, `KILLED`)
   - Running metrics bar: Bills Processed, Hikes Caught, Monthly Burn Rate, Tokens Used, Run Cost (`$`)
+
+
+The dashboard defaults to the dark theme and preserves the operator’s appearance preference. The sidebar selects a workspace, the top bar controls mailbox mode and intake, and the monitoring rail shows observed run milestones. The overview reads the latest report, burn rate, review count and run cost from the same endpoints as Reports and Live Run. Sample buttons enqueue real local messages. A fresh installation shows an empty ledger until its first run.

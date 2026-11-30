@@ -15,15 +15,15 @@ from rich.console import Console
 
 from src.ledger import Ledger
 from src.preferences import BudgetRules
-from src.setup_modes import collect, final_step
-from src.setup_ui import header
+from src.setup_modes import collect, final_step, gmail_app_settings
+from src.setup_ui import Step, header
 
 _DASHBOARD_HOST = "127.0.0.1"
 _DASHBOARD_PORT = 8000
 _DASHBOARD_URL = f"http://{_DASHBOARD_HOST}:{_DASHBOARD_PORT}/"
 
 
-def _save(env_path: Path, db_path: Path, values: dict[str, str], rules: BudgetRules) -> None:
+def _save(env_path: Path, db_path: Path, values: dict[str, str], rules: BudgetRules | None) -> None:
     if env_path.is_symlink():
         raise OSError("Refusing to replace a linked configuration file")
     # Keep python-dotenv's intermediate rewrites inside the same ignored directory.
@@ -34,16 +34,17 @@ def _save(env_path: Path, db_path: Path, values: dict[str, str], rules: BudgetRu
             shutil.copyfile(env_path, temporary)
         for key, value in values.items():
             set_key(temporary, key, value, quote_mode="always")
-        preferences = Ledger(db_path).preferences
-        rules = rules.model_copy(update={"min_annual_savings": preferences.rules().min_annual_savings})
-        preferences.save_rules(rules)
+        if rules is not None:
+            preferences = Ledger(db_path).preferences
+            rules = rules.model_copy(update={"min_annual_savings": preferences.rules().min_annual_savings})
+            preferences.save_rules(rules)
         temporary.replace(env_path)
 
 
 def _summary(values: dict[str, str], rules: BudgetRules) -> tuple[str, ...]:
     sources = ("Google Gmail · Google Calendar" if values["GOOGLE_OAUTH_ENABLED"] == "true"
-               else "Mock Gmail · .ics Calendar")
-    telegram = "Telegram connected" if values["TELEGRAM_ENABLED"] == "true" else "No Telegram"
+               else "Gmail IMAP · .ics Calendar" if values["MAIL_MODE"] == "gmail" else "Mock Gmail · .ics Calendar")
+    telegram = "Telegram configured" if values["TELEGRAM_ENABLED"] == "true" else "No Telegram"
     cap = str(rules.monthly_budget_cap).removesuffix(".0")
     hike = str(rules.hike_alert_pct).removesuffix(".0")
     budget = f"{rules.currency} / {cap} / {hike}%"
@@ -82,8 +83,16 @@ def main(argv: list[str] | None = None, *, env_path: Path = Path(".env"),
                         help="Choose sandbox mode and prompt for a free Gemini key (recommended) or offline rules.")
     parser.add_argument("--yes", action="store_true", help="Save offline sandbox defaults without prompts or launch.")
     parser.add_argument("--no-launch", action="store_true", help="Save settings without launching the BillGate dashboard.")
+    parser.add_argument("--gmail-app-password", action="store_true",
+                        help="Verify Gmail IMAP and save only the Gmail settings.")
     args = parser.parse_args(argv)
     try:
+        if args.gmail_app_password:
+            step = Step(1, 1, "Connect Gmail with an app password")
+            settings = gmail_app_settings(step, console)
+            _save(env_path, db_path, settings, None)
+            step.done(console, "Gmail inbox verified. IMAP settings saved.")
+            return 0
         mode, values, rules = collect(console, defaults=args.defaults, yes=args.yes, env_path=env_path)
         step = final_step(mode)
         summary = _summary(values, rules)

@@ -16,7 +16,7 @@ from src.ledger import Ledger
 from src.policy import MAX_EMAILS_PER_RUN, PolicyEngine, PolicyViolation
 from src.pricing import fallback_plans, find_cheaper_plans
 from src.schemas import RawEmail
-from src.review_intake import prepare_document, review_document
+from src.review_intake import local_review, prepare_document
 from src.stop import stopped
 from src.telegram_report import notify_run
 from src.mock_mail import sync_seen
@@ -180,7 +180,8 @@ class BillGuard:
         clean, warnings = prepare_document(self, email, count)
         if clean is None:
             return False
-        if review_document(self, email, clean, warnings):
+        if review := local_review(self, email, clean, warnings):
+            self.hold_document(email, *review)
             return True
 
         if mailbox and not looks_like_bill(email, clean):
@@ -220,6 +221,8 @@ class BillGuard:
         self._check_kill()
         self.ledger.preferences.hold(self.run_id, email.message_id, vendor, "review_bill", summary)
         self.ledger.record_disposition(email)
+        if stage == "BILL_MATH_AUDIT":
+            self._event("DOCUMENT_REVIEW", summary, rule_triggered="BILL_TOTAL_REVIEW")
         self._event(stage, summary, policy_verdict="BLOCK", rule_triggered=reason, security_warnings=warnings)
 
     def _finish(self, email, bill, flags, count):

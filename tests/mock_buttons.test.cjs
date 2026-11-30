@@ -47,7 +47,7 @@ function panel(previewMode) {
 test('a declined live send presents the server message and its latest counters', async () => {
   const { ui, byId, toasts, click } = panel(false);
   const progress = { normal: { sent: 6, total: 6 }, trial: { sent: 2, total: 3 }, trap: { sent: 0, total: 4 } };
-  const message = 'All 6 sample normal bills sent — click Reset Ledger to replay';
+  const message = 'All 6 sample normal bills sent — click Clear DB to replay';
   const replies = {
     '/mock-mail/send?kind=normal': { status: 'NOT_QUEUED', message, progress },
     '/mock-mail': { inbox: [], drafts: [], progress }, '/mail-mode': { mode: 'mock' }, '/google/status': {},
@@ -90,7 +90,7 @@ test('offline pools exhaust independently, survive Clear, and replay on ledger r
     await click('mock-clear');
     await click(kind);
     assert.equal(ui.mockState.inbox.length, 0);
-    assert.equal(byId('mock-note').textContent, `All ${count} ${label} sent — click Reset Ledger to replay`);
+    assert.equal(byId('mock-note').textContent, `All ${count} ${label} sent — click Clear DB to replay`);
   }
   ui.loadPreviewState();
   await click('normal');
