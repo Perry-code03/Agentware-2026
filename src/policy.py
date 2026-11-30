@@ -1,5 +1,6 @@
 """Deterministic authorization checks for BillGate operations."""
 
+import os
 from collections.abc import Callable, Iterable
 from decimal import Decimal, InvalidOperation
 from typing import Final
@@ -58,6 +59,10 @@ class PolicyEngine:
         emails_processed: int | None = None,
     ) -> PolicyDecision:
         """Authorize an operation using its fixed tool name."""
+        if action == "upload_cloud_vision":
+            if os.getenv("ALLOW_CLOUD_VISION", "").strip().lower() != "true":
+                raise PolicyViolation("cloud_vision_blocked_by_policy")
+            return PolicyDecision(verdict="ALLOW")
         if action in _PAYMENT_ACTIONS:
             raise PolicyViolation("MAX_AUTO_SPEND_ZERO")
         if action in _SEND_ACTIONS:

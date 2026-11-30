@@ -115,7 +115,7 @@ def build_report(
             actions.reminder_filename = Path(event["reminder_path"]).name
         if event.get("reminder_date"):
             actions.reminder_date = date.fromisoformat(event["reminder_date"])
-        if event["state"] == "google_calendar_skipped" and event.get("reason") == CHEAPER_ALTERNATIVE_FOUND:
+        if event["state"] in {"ics_calendar_skipped", "google_calendar_skipped"} and event.get("reason") == CHEAPER_ALTERNATIVE_FOUND:
             actions.calendar_status = CALENDAR_SKIPPED
         if event.get("alert_sent"):
             actions.alert_sent = True

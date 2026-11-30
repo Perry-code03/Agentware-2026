@@ -60,12 +60,26 @@ def prepare_document(agent, email, count):
         _, html_warnings = sanitize_bill_text(email.html_scan_body, is_html=True)
         warnings.extend(html_warnings)
     if email.vision_path and not has_malicious_content(warnings):
-        if agent.offline_extraction:
-            agent._event("VISION_SKIPPED", "Gemini vision is required for this image or scanned PDF. "
-                        "Enable LLM_API_KEY or provide a text-based bill.")
-            return None, warnings
-        agent._state("VISION_TRANSCRIBE")
-        transcription = agent.extractor.transcribe(email.vision_path, count)
+        from src.local_extraction import scan_with_status
+        from src.policy import PolicyViolation
+
+        agent._state("LOCAL_OCR")
+        transcription, detail = scan_with_status(email.vision_path)
+        agent._event("LOCAL_OCR", detail)
+        if not transcription:
+            try:
+                agent.policy.check_action("upload_cloud_vision")
+            except PolicyViolation as error:
+                reason = error.decision.rule_triggered
+                agent.hold_document(email, "Scan review", "Local OCR could not read this scan. "
+                                    "Cloud upload is disabled. Review the original locally.", reason, stage=reason)
+                return None, warnings
+            if agent.offline_extraction:
+                agent.hold_document(email, "Scan review", "Local OCR could not read this scan and Gemini "
+                                    "is unavailable. Review the original locally.", "VISION_SKIPPED")
+                return None, warnings
+            agent._state("VISION_TRANSCRIBE")
+            transcription = agent.extractor.transcribe(email.vision_path, count)
         agent._check_kill()
         scanned, scan_warnings = sanitize_bill_text(transcription)
         clean += "\n" + scanned

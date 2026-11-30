@@ -101,6 +101,7 @@ class GeminiExtractor:
         return bill.model_copy(update=updates)
 
     def transcribe(self, path: Path, emails_processed: int) -> str:
+        self.policy.check_action("upload_cloud_vision")
         if path.stat().st_size > 14 * 1024 * 1024:
             raise GeminiError("Vision uploads must be 14 MiB or smaller")
         request = {"contents": [{"parts": [
@@ -208,7 +209,16 @@ class GeminiExtractor:
             raise GeminiError(f"Gemini {operation} timed out", reason="TIMEOUT") from None
         except httpx.RequestError as error:
             reason = type(error).__name__.upper()
-            raise GeminiError(f"Gemini {operation} request failed ({reason})", reason=reason) from None
+            cause = error.__cause__ or error.__context__
+            detail = reason
+            while cause is not None:
+                if isinstance(cause, OSError):
+                    # Keep OS diagnostics without exposing request headers or proxy URLs.
+                    code = getattr(cause, "winerror", None) or cause.errno
+                    detail += f"; {type(cause).__name__}" + (f" {code}" if code is not None else "")
+                    break
+                cause = cause.__cause__ or cause.__context__
+            raise GeminiError(f"Gemini {operation} request failed ({detail})", reason=reason) from None
         except ValueError:
             raise GeminiError(f"Gemini {operation} returned invalid JSON", reason="INVALID_JSON") from None
 

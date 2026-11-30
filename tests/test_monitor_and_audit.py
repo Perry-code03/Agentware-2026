@@ -89,7 +89,7 @@ def _events(response):
 def test_dashboard_pdf_uses_agent_and_streams_metrics(runner, no_live_plan_results):
     with TestClient(create_app(runner), base_url="http://localhost") as client:
         home = client.get("/")
-        assert "Run Gmail Watchdog Now" in home.text and "Test Bill PDF" in home.text
+        assert "Run Gmail Watchdog Now" in home.text and "Upload Test Bill" in home.text
         assert "KILL SWITCH" in home.text
         upload = client.post("/run/pdf", content=_example_pdf(),
                              headers={"Content-Type": "application/pdf"})
@@ -102,6 +102,7 @@ def test_dashboard_pdf_uses_agent_and_streams_metrics(runner, no_live_plan_resul
             assert "event: run_end\n" in response.text
             assert events[-2]["state"] == "COMPLETE"
             done = events[-1]
+            assert done["direct_upload"] is True
             assert done["status"] == "COMPLETED" and done["run_id"] == run_id
             assert done["exit_code"] == 0 and done["report"]["status"] == "COMPLETED"
             assert done["report"]["reminder_url"].startswith("/reminders/")

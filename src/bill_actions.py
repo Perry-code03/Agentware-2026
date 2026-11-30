@@ -48,6 +48,7 @@ def finish_bill(agent: "BillGuard", bill: BillRecord, flags: list[str], message_
     online_alternative = any(plan.currency == bill.currency and 0 <= plan.monthly_price < monthly
                              and online_offer(plan.source, str(plan.url)) for plan in plans)
     if reminder_skipped(bill, online_alternative):
+        agent._event("ics_calendar_skipped", CALENDAR_SKIPPED, reason=CHEAPER_ALTERNATIVE_FOUND)
         agent._event("google_calendar_skipped", CALENDAR_SKIPPED, reason=CHEAPER_ALTERNATIVE_FOUND)
         return
     _ensure_reminder(agent, bill)

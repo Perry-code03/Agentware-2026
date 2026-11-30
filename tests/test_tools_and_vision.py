@@ -62,6 +62,7 @@ def _settings(monkeypatch, key):
 ])
 def test_vision_transcript_is_firewalled_before_extraction(tmp_path, monkeypatch, suffix, mime, content):
     _settings(monkeypatch, "fixture")
+    monkeypatch.setenv("ALLOW_CLOUD_VISION", "true")
     monkeypatch.setattr(tools, "find_cheaper_plans", lambda *args: [])
     path = tmp_path / f"vision{suffix}"
     path.write_bytes(content)
@@ -101,9 +102,11 @@ def test_dashboard_image_without_key_streams_warning(tmp_path, monkeypatch):
         response = client.post("/run/upload?filename=photo.png", content=PNG)
         assert response.status_code == 202
         stream = client.get("/events")
-        assert "VISION_SKIPPED" in stream.text and "Enable LLM_API_KEY" in stream.text
+        assert "cloud_vision_blocked_by_policy" in stream.text
         assert '\"exit_code\": 0' in stream.text
         assert not runner.db.exists()
+        item, = Ledger(runner.upload_db).preferences.pending()
+        assert (item["status"], item["action_type"]) == ("PENDING", "review_bill")
 
 
 def _tool_context(tmp_path, *, check_kill=lambda: None):

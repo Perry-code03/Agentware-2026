@@ -19,3 +19,7 @@ google-auth-httplib2
 google-auth-oauthlib
 httplib2
 google-genai
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.32.0
+pypdfium2==5.15.2
+Pillow>=11.0

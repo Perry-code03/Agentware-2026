@@ -86,13 +86,24 @@ def create_app(
     app.include_router(mail_routes(runner, _check_origin))
     app.include_router(history_routes(runner.db, runner.upload_db, runner.traces))
 
-    def start_run(start, **kwargs) -> dict:
+    last_upload: Run | None = None
+
+    def find_run(run_id):
+        if run_id is None:
+            return runner.visible
+        return next((run for run in (runner.visible, runner.current, last_upload)
+                     if run and run.trace.run_id == run_id), None)
+
+    def start_run(start, *, upload=False, **kwargs) -> dict:
+        nonlocal last_upload
         if app.state.closing.is_set():
             raise HTTPException(503, "The dashboard is shutting down")
         try:
             run = start(**kwargs)
         except RuntimeError as error:
             raise HTTPException(409, str(error)) from None
+        if upload:
+            last_upload = run
         return {"run_id": run.trace.run_id}
 
     @app.get("/", response_class=HTMLResponse)
@@ -127,10 +138,11 @@ def create_app(
 
     @app.get("/api/status")
     async def live_status(run_id: str | None = None) -> dict:
-        candidates = (runner.current, runner.visible)
-        run = next((run for run in candidates if run and (run_id is None or run.trace.run_id == run_id)), None)
+        run = find_run(run_id) if run_id else runner.current or runner.visible
         active = bool(run and run.active)
         outcome = await _run_outcome(run, runner.db, runner.upload_db) if run and not active else None
+        if outcome and run is last_upload:
+            outcome["direct_upload"] = True
         return {"status": "RUNNING" if active else "READY",
                 "run_id": run.trace.run_id if run else run_id, "outcome": outcome}
 
@@ -159,7 +171,7 @@ def create_app(
         try:
             path = Path(temporary.name) / f"uploaded{suffix}"
             await _save_upload(request, path)
-            return start_run(runner.start, path=path, temporary=temporary, local_actions_only=True)
+            return start_run(runner.start, upload=True, path=path, temporary=temporary, local_actions_only=True)
         except BaseException:
             temporary.cleanup()
             raise
@@ -172,15 +184,15 @@ def create_app(
 
     @app.get("/events")
     async def events(request: Request, run_id: str | None = None) -> StreamingResponse:
-        run = runner.visible
-        if run is None or (run_id is not None and run_id != run.trace.run_id):
+        run = find_run(run_id)
+        if run is None:
             raise HTTPException(404, "Run not found")
         try:
             offset = max(0, int(request.headers.get("last-event-id", "0")))
         except ValueError:
             offset = 0
         return StreamingResponse(
-            _stream(run, request, app.state.closing, offset, runner.db, runner.upload_db),
+            _stream(run, request, app.state.closing, offset, runner.db, runner.upload_db, direct_upload=run is last_upload),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
@@ -217,7 +229,7 @@ async def _stop_on_signal(
                 await task
 
 
-async def _stream(run: Run, request: Request, closing: asyncio.Event, offset: int, *databases: Path):
+async def _stream(run: Run, request: Request, closing: asyncio.Event, offset: int, *databases: Path, direct_upload: bool = False):
     while not closing.is_set() and not await request.is_disconnected():
         batch = read_events(run.trace.path, offset)
         for offset, entry in batch:
@@ -229,6 +241,8 @@ async def _stream(run: Run, request: Request, closing: asyncio.Event, offset: in
             if read_events(run.trace.path, offset):
                 continue
             outcome = await _run_outcome(run, *databases)
+            if direct_upload:
+                outcome["direct_upload"] = True
             yield f"event: run_end\ndata: {json.dumps(outcome)}\n\n"
             return
         await asyncio.sleep(0.10)

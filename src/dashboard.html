@@ -580,7 +580,7 @@ table.clean-table tbody tr.clickable:hover{background:var(--surface-soft)}
             <section id="upload" class="card intake-card" aria-label="Watchdog intake">
               <div class="intake-actions">
                 <button id="gmail" class="btn-primary" type="button">Run Gmail Watchdog Now</button>
-                <button id="upload-button" class="btn-secondary" type="button">Test Bill PDF</button>
+                <button id="upload-button" class="btn-secondary" type="button">Upload Test Bill</button>
                 <input id="file" type="file" accept=".pdf,.eml,.txt,.html,.htm,.csv,.jpg,.jpeg,.png,.webp" hidden>
               </div>
               <div class="drop-hint">Or drop a bill / statement here (PDF, EML, HTML, CSV, TXT, image · max 15 MiB)</div>
@@ -714,7 +714,7 @@ table.clean-table tbody tr.clickable:hover{background:var(--surface-soft)}
             <label>City for plan searches<input name="user_city" type="text" maxlength="60" placeholder="Optional"></label>
             <label>Minimum annual savings<input required name="min_annual_savings" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal"></label>
           </form>
-          <label class="popup-setting"><input id="auto-popup" type="checkbox" role="switch" checked> Auto-open report popup after completed runs</label>
+          <label class="popup-setting"><input id="auto-popup" type="checkbox" role="switch" checked> Auto-open reports for completed background runs (uploads always open)</label>
           <div style="margin-top:18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
             <button id="save-rules" class="btn-primary" type="submit" form="rules">Save rules</button>
             <span id="rules-feedback" class="feedback" style="margin:0" role="status" aria-live="polite"></span>
@@ -757,7 +757,7 @@ let reportsSignature, overviewSignature, mockSignature, traceVersion=0;
 const popupPref=byId("auto-popup"), popup=byId("report-popup");
 const seenRunKey="billguard_seen_run_id";
 const openedRuns=new Set(), trustedVendors=new Set();
-let hasRunSnapshot=false;
+let hasRunSnapshot=false, directUploadId=null;
 let approvalsSignature, refreshVersion = 0, eventsReceived = [], runExitCode = null;
 let recentReports = [], showAllBills = false, previewMode = false, simTimer = null;
 let mockState = {mode:"real", inbox:[], drafts:[]}, activeMockTab = "inbox", googleConnected = false;
@@ -1198,9 +1198,10 @@ function finishRun(id, done, live = true) {
   const failed=report.status==="FAILED";
   const result=runExitCode===130?"Run stopped by Kill Switch.":failed?"Bill analysis failed.":report.status==="BLOCKED"?"Bill blocked.":"Run complete.";
   setStatus(result,failed);
-  if (live) {
-    toast(result,failed);
-    void showRunPopup(id,report);
+  const upload = done.direct_upload || id === directUploadId;
+  if (live || upload) {
+    if (live) toast(result,failed);
+    void showRunPopup(id,report,upload);
   }
 }
 
@@ -1332,6 +1333,7 @@ async function start(file) {
   try {
     const options = file ? {method:"POST", headers:{"Content-Type":"application/octet-stream"}, body:file} : {method:"POST"};
     const data = await request(file ? "/run/upload?filename=" + encodeURIComponent(file.name) : "/run", options);
+    if (file) directUploadId = data.run_id;
     beginRun(data.run_id, true);
   } catch (err) {
     syncControls(false); setRunStatus(false); setStatus(err.message, true);
@@ -1582,9 +1584,9 @@ function clearReportPopup(){
 popup.addEventListener("close",()=>{
   if(!popup.open)markRunSeen(popup.dataset.runId);
 });
-async function showRunPopup(id,report){
+async function showRunPopup(id,report,directUpload=false){
   if(hasSeenRun(id)||resetting)return;
-  if(report.status==="COMPLETED"){
+  if(report.status==="COMPLETED" && !directUpload){
     if(popupSaving&&!popupPref.checked)return;
     try{
       const rules=await request("/rules");
@@ -1692,7 +1694,7 @@ function renderReport(report, includeViewButton = false) {
   body.append(col1, col2);
 
   const foot = node("div", undefined, "report-foot");
-  if (actions.calendar_status) foot.append(node("span", `Calendar · ${actions.calendar_status}`, "badge"));
+  if (actions.calendar_status) foot.append(node("span", `Calendar: ${actions.calendar_status}`, "badge"));
   if (actions.google_event_id) {
     let calendar = node("span", "Google Calendar ✓", "badge ALLOW");
     try {
@@ -1877,7 +1879,7 @@ async function refresh() {
   if (run) {
     const notify = hasRunSnapshot || run.active;
     hasRunSnapshot = true;
-    if (run.run_id && run.run_id !== runId) beginRun(run.run_id, run.active, notify);
+    if (run.run_id && run.run_id !== runId && !(stream && runId === directUploadId)) beginRun(run.run_id, run.active, notify);
     else stream?.observeStatus(run, reports || recentReports);
     setCurrencyMetric("monthly", currencyValues(run.burn, "monthly"));
     setCurrencyMetric("annual", currencyValues(run.burn, "annual"));

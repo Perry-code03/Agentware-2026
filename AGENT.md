@@ -1,8 +1,8 @@
-# BillGate · Agentware 2026
+# BillGate v0.1.0 · Agentware 2026
 
 **Track 2 — Life Admin.** BillGate reads invoices and renewal notices, tracks recurring costs, flags price hikes and duplicates, compares alternatives, and prepares calendar reminders and drafts for review.
 
-**Model.** Gemini `gemini-3.5-flash-lite` extracts fields, transcribes images and scanned PDFs, and runs a planner capped at six tool turns per bill. With no API key, the deterministic parser works on text and selectable-text PDFs. Scans and photos that require vision go to review when vision is unavailable.
+**Model.** Gemini `gemini-3.5-flash-lite` extracts fields from sanitized text and runs a planner capped at six tool turns per bill. With no API key, the deterministic parser works on text and selectable-text PDFs. RapidOCR transcribes scans and photos locally. The firewall checks the transcript and the outbound scrubber redacts recognized sensitive patterns before text-only Gemini extraction. If OCR fails, `ALLOW_CLOUD_VISION=false` queues human review. Explicit opt-in with Gemini enabled permits raw-file transcription.
 
 ## Choose an intake mode
 
@@ -18,9 +18,9 @@ The dashboard opens at [127.0.0.1:8000](http://127.0.0.1:8000). For a headless d
 - The watcher reads unread Gmail via Google OAuth or IMAP, or loads the local mock mailbox. The daemon checks the selected inbox and watches `incoming_bills/` about every 20 seconds while idle. Dashboard uploads and optional Telegram Bot inputs enter the same analysis pipeline.
 - The DOM/PDF firewall inspects HTML and extracted document text for injected instructions. Vision transcriptions pass through the firewall before field extraction and decisions.
 - SQLite deduplicates messages, stores bill history and reports, and applies monthly budget, price-hike, trial, and savings rules. The pricing adapter uses live public search when available and labels local fallback results.
-- FastAPI streams execution and structured reports to the dashboard. In the configured private chat, the Telegram bot accepts bills, sends reports, and handles **Approve & Create Draft** and **Dismiss**. The same review queue is available through `/approvals`, `/approve ID`, and `/reject ID`. `/scan`, `/status`, `/kill`, and `/resume` control intake. JSONL traces record policy decisions, timing, and model usage.
+- FastAPI streams execution and structured reports to the dashboard. In the configured private chat, the Telegram bot accepts bills, sends reports, and handles **Approve & Create Draft** and **Dismiss**. The same review queue is available through `/approvals`, `/approve ID`, and `/reject ID`. `/scan`, `/status`, `/kill`, and `/resume` control intake. Hash-chained JSONL files in `traces/` record policy decisions, timing, and model usage.
 - With a known deadline, ordinary bills get a payment reminder unless a cheaper online plan was found. A bundled fallback price alone does not suppress it. Trials keep their cancellation reminders regardless of cheaper plans. Reminders normally fire two days ahead, or on the deadline for trials ending today or tomorrow. The same rule drives local calendar files and connected Google Calendar. [Reminder scheduling](src/reminder_schedule.py)
-- The supervisor runs bill processing and approval actions in subprocesses so the Kill Switch can interrupt network calls. The switch pauses automatic intake and records `KILLED_BY_USER` for interrupted bill runs.
+- The supervisor runs bill processing and approval actions in subprocesses so the Kill Switch can interrupt network calls. One local run recorded a 78 ms interruption. The switch pauses automatic intake and records `KILLED_BY_USER` for interrupted bill runs.
 
 ## Model tools
 
@@ -34,4 +34,4 @@ The dashboard opens at [127.0.0.1:8000](http://127.0.0.1:8000). For a headless d
 
 ## Scoped permissions
 
-Policy checks run in Python outside the model. Autonomous spending is zero. Email is draft-only, recipient addresses must match configured vendor contacts, and drafts with recipients require human approval before mailbox storage. Local calendar files and approved drafts stay in the configured folders. Google OAuth requests Gmail read and compose access plus Calendar access. The application reads inbox messages, creates eligible calendar events without guests, and saves approved drafts. The IMAP path opens the inbox read-only and can append an approved draft to Gmail Drafts. The synthetic fixture CLI has a separate explicit inbox append. The run limits are ten emails and a $0.25 model cost ceiling. Telegram and webhook notifications require local configuration.
+Policy checks run in Python outside the model. The locked guardrails are `MAX_AUTO_SPEND=0` and `DRAFT_ONLY`, recipient addresses must match configured vendor contacts, and drafts with recipients require human approval before mailbox storage. Local calendar files and approved drafts stay in the configured folders. Google OAuth requests Gmail read and compose access plus Calendar access. The application reads inbox messages, creates eligible calendar events without guests, and saves approved drafts. The IMAP path opens the inbox read-only and can append an approved draft to Gmail Drafts. The synthetic fixture CLI has a separate explicit inbox append. The run limits are ten emails and a $0.25 model cost ceiling. Telegram and webhook notifications require local configuration.

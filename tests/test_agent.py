@@ -55,9 +55,10 @@ def test_local_state_machine_and_repeat_run(tmp_path, monkeypatch):
     events = [json.loads(line) for line in watcher.trace.read_text(encoding="utf-8").splitlines()]
     assert list(dict.fromkeys(event["state"] for event in events)) == [
         "INGEST", "DEDUPLICATE", "FIREWALL_SCAN", "EXTRACT_BILL_JSON", "LEDGER_ANOMALY_CHECK",
-        "FIND_CHEAPER_PLANS", "POLICY_CHECK", "EXECUTE_ACTIONS", "google_calendar_skipped",
+        "FIND_CHEAPER_PLANS", "POLICY_CHECK", "EXECUTE_ACTIONS", "ics_calendar_skipped", "google_calendar_skipped",
         "telegram_skipped", "COMPLETE",
     ]
+    assert next(e["reason"] for e in events if e["state"] == "ics_calendar_skipped") == "cheaper_alternative_found"
     assert any("10,800.00" in event["detail"] for event in events)
     assert events[-1]["tokens_used"] == events[-1]["cost_usd"] == 0
     assert not list(watcher.reminder_dir.glob("*.ics"))

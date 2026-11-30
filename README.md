@@ -1,14 +1,15 @@
-# BillGate
+# BillGate v0.1.0
 
 **Agentware 2026 — Track 2: Life Admin**
 
-**Demo video** · Link pending. <!-- Replace “Link pending” with [Watch the demo](VIDEO_URL) when the recording is available. -->
+[Watch 3-Minute Unattended Demo](#demo-recording) · Recording pending. <!-- Replace the anchor with the video URL after recording. -->
+<a id="demo-recording"></a>
 
 BillGate reads invoices and renewal notices, tracks recurring costs in SQLite, flags price hikes, duplicate charges and expiring trials, and compares cheaper plans. The Watchtower dashboard shows each decision as it happens. BillGate can prepare an email draft or schedule a reminder. Spending is locked at zero.
 
 ## A. Judge quick start · under 5 minutes
 
-> **Recommended for judges.** During `python -m src.setup`, select **Judge / Sandbox Mode**. At Step 2, choose **Enter Gemini API Key (Recommended)** and paste a free key to see Gemini 3.5 Flash-Lite reason about bills, call tools, and read scanned PDFs or images with Vision OCR. Eligible runs are free within the free-tier quota. A typical paid text run costs about **$0.001–$0.003**. [Get a Gemini key at aistudio.google.com](https://aistudio.google.com/apikey)
+> **Recommended for judges.** During `python -m src.setup`, select **Judge / Sandbox Mode**. At Step 2, choose **Enter Gemini API Key (Recommended)** and paste a free key to see Gemini 3.5 Flash-Lite extract invoice details and call tools. Eligible runs are free within the free-tier quota. A typical paid text run costs about **$0.001–$0.003**. [Get a Gemini key at aistudio.google.com](https://aistudio.google.com/apikey)
 >
 > For offline evaluation with zero credentials, choose **Skip Key (Offline Rule Fallback)**. BillGate uses deterministic rules to extract bills from email text and PDFs with selectable text.
 
@@ -52,11 +53,11 @@ Use the same virtual environment and installation commands as in section A. Each
 2. Create a **Desktop app** OAuth client and save its downloaded JSON as `credentials.json` in the repository root, alongside `README.md`.
 3. Run `python -m src.setup` and select **Real User Mode**. Enter or skip a Gemini key, then select **Connect Google OAuth**. Approve Gmail and Calendar access in the browser. The wizard saves that account’s grant locally in `token.json`. Skipping Google selects Mock Gmail and local calendar files. To repeat authorization, run `python -m src.google_sync --auth`.
 4. For optional Telegram alerts and approvals, create a bot with `/newbot` in **@BotFather**, find your numeric private chat ID with **@userinfobot**, and send `/start` to your new bot. Choose **Configure Telegram** and enter its token and your chat ID. Use one running dashboard per token. [BotFather](https://t.me/BotFather) · [Telegram Bot API](https://core.telegram.org/bots/api#getupdates)
-5. Enter your currency, monthly cap, hike threshold and optional city, then launch the dashboard. The wizard writes `.env` and the ledger preferences. The credential files belong on the machine running BillGate. For manual configuration, use the template. [Environment settings](.env.example)
+5. Enter your currency, monthly cap, hike threshold and optional city (`USER_CITY`), then launch the dashboard. The wizard writes `.env` and the ledger preferences. The credential files belong on the machine running BillGate. For manual configuration, use the template. [Environment settings](.env.example)
 
 With Real Gmail selected and OAuth connected, the server checks unread Gmail from the last 30 days about every 20 seconds while idle. It continues when the browser tab is closed. Large scans resume across polls. You can also drop a supported PDF, EML, image, text, HTML, or CSV file into `incoming_bills/`. Successful folder imports move to `incoming_bills/processed/`.
 
-**Calendar and approvals.** An eligible bill with a known due date gets a payment reminder unless BillGate finds a cheaper online plan. Trials keep their cancellation reminder even when a cheaper plan exists. Reminders normally fire two days before the deadline. A trial ending today or tomorrow gets its reminder on the deadline. Review held actions in **Pending Approvals** or your authorized Telegram chat. Use **Approve & Create Draft** or **Dismiss**, or the commands `/approvals`, `/approve ID`, and `/reject ID`. The approval creates an unsent draft.
+**Calendar and approvals.** Local `.ics` downloads and connected Google Calendar share one rule. An eligible bill with a known due date gets a payment reminder unless BillGate finds a cheaper online plan. Trials keep their cancellation reminder even when a cheaper plan exists. Reminders normally fire two days before the deadline. A trial ending today or tomorrow gets its reminder on the deadline. Review held actions in **Pending Approvals** or your authorized Telegram chat. Use **Approve & Create Draft** or **Dismiss**, or the commands `/approvals`, `/approve ID`, and `/reject ID`. The approval creates an unsent draft.
 
 <details>
 <summary>Additional inbox, vendor and search settings</summary>
@@ -74,7 +75,7 @@ With Real Gmail selected and OAuth connected, the server checks unread Gmail fro
 | Service | Setup and tier | Estimated cost per bill |
 | --- | --- | --- |
 | Local parser | Offline fallback with **Skip Key**. Supports email text and PDFs with selectable text. | **$0** model usage. |
-| Gemini API · `gemini-3.5-flash-lite` | Optional `LLM_API_KEY` for extraction, planning and Vision OCR. Eligible free-tier usage is free within Google’s quota. | **$0** within the free tier. About **$0.001–$0.003** for the example paid text workloads below. [Gemini pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) |
+| Gemini API · `gemini-3.5-flash-lite` | Optional `LLM_API_KEY` for extraction, planning and opt-in cloud Vision. Eligible free-tier usage is free within Google’s quota. | **$0** within the free tier. About **$0.001–$0.003** for the example paid text workloads below. [Gemini pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) |
 | Google OAuth · Gmail and Calendar | Optional Desktop OAuth client and consent. Standard-tier API access is free within the published quotas. | **$0** for this integration within standard quotas. [Workspace API tiers](https://developers.google.com/workspace/guides/quota-usage-tiers) |
 | Telegram Bot | Optional bot token and private chat ID. The standard Bot Platform is free. | **$0** for ordinary reports and callbacks. [Telegram Bot Platform](https://core.telegram.org/bots/) |
 
@@ -83,8 +84,8 @@ The dashboard estimates Gemini cost from total tokens across a run. At $0.30 per
 ## D. Architecture, guardrails and verification
 
 - Follow a bill from intake through the local firewall, extraction, ledger checks, plan comparison, policy decisions, and the report. [Agent architecture and tools](AGENT.md)
-- Review spending and draft limits, approval boundaries, and the Kill Switch. Text emails and readable PDFs are sanitized locally before LLM extraction. For scanned PDFs and images, Gemini Vision receives the original file, including any visible personal details. BillGate immediately scans the transcription locally before tool or action decisions. [Safety controls](SAFETY.md)
-- Inspect completed runs under **Audit Traces** or open the published fixture examples. Runtime JSONL and reset archives stay local. [Trace directory and examples](traces/)
+- Review spending and draft limits, approval boundaries, and the Kill Switch. Text emails and readable PDFs are sanitized locally before LLM extraction. Images and scanned PDFs use RapidOCR locally. The firewall checks the transcript for prompt injection, and the outbound scrubber redacts recognized sensitive patterns before text-only Gemini extraction. Other personal details can remain. If it cannot produce usable text, the default is Pending Human Approval. Set `ALLOW_CLOUD_VISION=true` in `.env` only if you consent to sending the original scan and its visible personal details to Gemini. [Safety controls](SAFETY.md)
+- Python enforces `MAX_AUTO_SPEND=0` and `DRAFT_ONLY`. The subprocess Kill Switch recorded 78 ms in one local run; timing varies by machine and workload. Inspect hash-chained JSONL runs under **Audit Traces** or open the published fixture examples. Runtime JSONL and reset archives stay local. [Trace directory and examples](traces/)
 
 Run the tests from the project root with the virtual environment active.
 

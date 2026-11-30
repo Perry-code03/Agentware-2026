@@ -1,7 +1,10 @@
 """Extract explicitly labeled invoice fields without a model."""
 
 import re
+from contextlib import closing
 from datetime import date
+from io import BytesIO
+from pathlib import Path
 
 from src.invoice_math import CURRENCIES as _CURRENCY_MAP, CURRENCY_CODE as _CURRENCY_CODE, labeled_money
 from src.money import AMOUNT, parse_amount
@@ -11,6 +14,70 @@ from src.schemas import BillRecord
 
 _TRIAL_END = r"(?:Free\s+)?Trial\s+End(?:\s*/\s*Auto[-\s]*Charge)?\s+Date"
 _POST_TRIAL_CHARGE = r"(?:post[-\s]+trial\s+auto[-\s]*charge|amount\s+after\s+(?:the\s+)?trial)"
+
+
+class _UnreadableScan(ValueError):
+    """A fixed diagnostic that is safe to include in a trace."""
+
+
+def scan_with_status(source: Path | bytes) -> tuple[str, str]:
+    """Read locally and report only counts, fixed reasons, or exception classes."""
+    try:
+        from PIL import Image, ImageOps
+        from rapidocr_onnxruntime import RapidOCR
+
+        engine = None
+
+        def read_page(image):
+            nonlocal engine
+            if engine is None:
+                engine = RapidOCR(intra_op_num_threads=2, inter_op_num_threads=1)
+            rows, _ = engine(image)
+            if not rows:
+                raise _UnreadableScan("no text detected")
+            if any(not text.strip() or not 0.8 <= float(score) <= 1 for _, text, score in rows):
+                raise _UnreadableScan("low-confidence text")
+            text = "\n".join(text for _, text, _ in rows)
+            if sum(char.isalnum() for char in text) < 12:
+                raise _UnreadableScan("insufficient text")
+            return text
+
+        is_pdf = source.startswith(b"%PDF-") if isinstance(source, bytes) else source.suffix.lower() == ".pdf"
+        if is_pdf:
+            import pypdfium2 as pdfium
+
+            with closing(pdfium.PdfDocument(source)) as document:
+                if not 1 <= len(document) <= 10:
+                    raise _UnreadableScan("PDF must contain 1 to 10 pages")
+                pages = []
+                for index in range(len(document)):
+                    with closing(document[index]) as page:
+                        scale = min(2, 2400 / max(page.get_size()))
+                        with closing(page.render(scale=scale)) as bitmap:
+                            pages.append(read_page(bitmap.to_pil()))
+                text = "\n".join(pages)
+        else:
+            with Image.open(BytesIO(source) if isinstance(source, bytes) else source) as image:
+                if image.width * image.height > 40_000_000:
+                    raise _UnreadableScan("image exceeds 40 megapixels")
+                oriented = ImageOps.exif_transpose(image)
+                if oriented.has_transparency_data:
+                    rgba = oriented.convert("RGBA")
+                    background = Image.new("RGB", rgba.size, "white")
+                    background.paste(rgba, mask=rgba.getchannel("A"))
+                    oriented = background
+                text = read_page(oriented.convert("RGB"))
+        return text, f"Local OCR extracted {len(text)} chars"
+    except _UnreadableScan as error:
+        return "", f"Local OCR: {error}"
+    except ImportError as error:
+        return "", f"Local OCR dependency unavailable ({type(error).__name__})"
+    except Exception as error:
+        return "", f"Local OCR failed ({type(error).__name__})"
+
+
+def local_scan_text(source: Path | bytes) -> str:
+    return scan_with_status(source)[0]
 
 
 def _labeled_date(text: str, label: str) -> date | None:
