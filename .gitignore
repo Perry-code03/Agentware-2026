@@ -36,6 +36,9 @@ downloads/
 /traces/examples/*
 !/traces/examples/normal.jsonl
 !/traces/examples/kill.jsonl
+!/traces/run_20261130_151403_91b4a4f6.jsonl
+!/traces/run_20261130_151751_94f0f8ad.jsonl
+!/traces/run_20261130_152000_killswitch.jsonl
 
 *.jsonl.lock
 

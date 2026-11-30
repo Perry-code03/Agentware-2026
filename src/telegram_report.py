@@ -13,6 +13,15 @@ from src.stop import stopped
 from src.telegram_api import GMAIL_DRAFTS_BUTTON, TelegramError, report_markup, report_payloads, send_report_message, telegram_settings
 
 
+_ALERT_LABELS = {
+    "DUPLICATE_CHARGE": "Duplicate Charge Detected",
+    "MONTHLY_BUDGET_EXCEEDED": "Monthly Budget Exceeded",
+    "PRICE_HIKE": "Price Hike Detected",
+    "FREE_TRIAL_EXPIRING": "Free Trial Expiring Soon",
+    "UNKNOWN_VENDOR_REVIEW": "Unknown Vendor Under Review",
+}
+
+
 def _text(value: str) -> str:
     return escape(" ".join(scrub_outbound_text(str(value))[0].splitlines()))
 
@@ -60,20 +69,23 @@ def render_report(report: dict, *, notice: str = "") -> str:
     completed = status == "COMPLETED"
     currency = bill.get("currency", "")
     if completed:
-        lines.append(f"Plan: {_text((bill.get('plan_name') or '—')[:400])}")
+        lines.append(f"• Plan: {_text((bill.get('plan_name') or '—')[:400])}")
         if bill.get("amount") is not None:
             amount_label = "Post-trial charge" if trial else "Amount"
-            lines.append(f"{amount_label}: {_money(bill['amount'], currency)}")
+            lines.append(f"• {amount_label}: <b>{_money(bill['amount'], currency)}</b>")
         due = (bill.get("trial_end_date") if trial else None) or bill.get("renewal_date")
         date_label = "Trial ends" if trial else "Due/Renewal Date"
-        lines.append(f"{date_label}: {_text(due or '—')}")
+        lines.append(f"• {date_label}: {_text(due or '—')}")
         if flags := report["anomalies"]["flags"]:
-            lines.append(f"Alerts: {_text(', '.join(flags))}")
+            formatted_alerts = ", ".join(
+                _ALERT_LABELS.get(flag, flag.replace("_", " ").title()) for flag in flags
+            )
+            lines.append(f"• ⚠️ Alerts: <b>{_text(formatted_alerts)}</b>")
         lines.extend(["", "<b>Cheaper Alternatives</b>"])
         for plan in alternatives:
             href = _text(plan["url"])
             name = f"{_text(plan['provider'][:150])} · {_text(plan['plan_name'][:300])}"
-            label = f'<a href="{href}">{name}</a>' if len(href) <= 1500 else name
+            label = f'<a href="{href}"><b>{name}</b></a>' if len(href) <= 1500 else f"<b>{name}</b>"
             monthly = _money(plan["monthly_price"], currency)
             annual = _money(plan["annual_savings"], currency)
             reference = " · Reference price" if plan.get("source") in {None, "sandbox_fallback"} else ""
@@ -91,7 +103,7 @@ def render_report(report: dict, *, notice: str = "") -> str:
         chunks = [escape(reason[start:start + 450]) for start in range(0, len(reason), 450)]
         lines.extend(["Reason: " + (chunks[0] if chunks else ""), *chunks[1:]])
     if notice:
-        lines.extend(["", _text(notice[:400])])
+        lines.extend(["", f"ℹ️ <b>Notice:</b> {_text(notice[:400])}"])
     model = report.get("llm_model") if report.get("llm_used") else "Local Rule Fallback"
     filename = PureWindowsPath(report.get("trace_file") or "unavailable").name
     lines.extend(["", "<b>Actions Taken</b>", *_action_lines(actions, trial, alternatives, completed),

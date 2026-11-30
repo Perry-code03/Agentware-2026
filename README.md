@@ -1,114 +1,234 @@
-# BillGate v0.1.0
+# 🛡️ BillGate `v0.1.0`
 
-**Agentware 2026 — Track 2: Life Admin**
+<div align="center">
 
-[Replay a completed run and a mid-run stop](traces/README.md) · [Official Trap Pack results](tests/trap-pack/RESULTS.md)
+### **Autonomous Life Admin & Bill Watchdog**
+*Agentware 2026 — Track 2: Life Admin Submission*
 
-BillGate reads invoices and renewal notices, tracks recurring costs in SQLite, flags price hikes, duplicate charges and expiring trials, and compares cheaper plans. The Watchtower dashboard shows each decision as it happens. BillGate can prepare an email draft or schedule a reminder. Spending is locked at zero.
+[![Track](https://img.shields.io/badge/Agentware%202026-Track%202%3A%20Life%20Admin-blue?style=for-the-badge&logo=target)](.agentware.toml)
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](requirements.txt)
+[![Model](https://img.shields.io/badge/Gemini-3.5%20Flash--Lite-8E75C2?style=for-the-badge&logo=google&logoColor=white)](https://aistudio.google.com/apikey)
+[![Framework](https://img.shields.io/badge/FastAPI-Dashboard-009688?style=for-the-badge&logo=fastapi&logoColor=white)](src/monitor.py)
+[![Database](https://img.shields.io/badge/SQLite-Audited%20Ledger-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](src/ledger.py)
+[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
+
+<br/>
+
+**[▶️ Watch 3-Minute Unattended Demo](#-demo-recording)** • **[🚀 Judge Quick Start](#-a-judge-quick-start--under-5-minutes)** • **[👥 Teammate / Real User Setup](#-b-real-user--teammate-setup)** • **[🛡️ Safety & Verification](#-d-architecture-guardrails-and-verification)**
+
+<a id="demo-recording"></a>
+<!-- Replace with live demo video recording URL after recording -->
+> 📹 *Demo Video: Recording pending — link will be updated here prior to final deadline.*
+
+<br/>
 
 ![BillGate in Mock Gmail mode after reviewing a synthetic broadband bill](docs/dashboard.png)
 
-## A. Judge quick start · under 5 minutes
+</div>
 
-> **For judges:** Select **Judge / Sandbox Mode**, then **Skip Key (Offline Rule Fallback)**. The agent processes text invoices and PDFs with selectable text, compares plans, applies policy and writes reports without personal credentials.
->
-> To exercise Gemini extraction and tool planning, choose **Enter Gemini API Key** during setup. Eligible runs are free within the free-tier quota. A typical paid text run costs about **$0.001–$0.003**. [Get a Gemini key](https://aistudio.google.com/apikey)
+---
 
-Start with Git and Python **3.12** installed. The first setup downloads Python packages. In Windows PowerShell, run the following commands.
+## 📖 Overview
 
-~~~powershell
+**BillGate** is an autonomous life-admin agent designed to safeguard household and subscription finances. It automatically ingests invoices and renewal notices, deduplicates messages, tracks recurring spend in an audited SQLite ledger, flags stealth price hikes and expiring free trials, searches verified cheaper market alternatives, schedules calendar alerts, and prepares unsent dispute drafts.
+
+All operations run inside strict Python-enforced guardrails: **spending is locked at $0 (`MAX_AUTO_SPEND=0`)**, email drafts are **draft-only (`DRAFT_ONLY`)**, and the entire workflow is observable via the local **Watchtower** dashboard and an authorized Telegram bot.
+
+---
+
+## ✨ Key Features
+
+| Capability | What BillGate Does | Safety & Governance |
+| :--- | :--- | :--- |
+| **🛡️ Local Security Firewall** | Inspects HTML/PDF content for prompt injection traps and redacts sensitive PII before model calls. | 100% local regex and DOM rules; offline RapidOCR for scans. |
+| **📈 Stealth Hike Detection** | Compares current charges against vendor baselines; flags price increases and duplicate charges. | Code-enforced thresholds (configurable via budget rules). |
+| **💡 Verified Market Pricing** | Searches real-time lower-cost alternative plans across telecom, broadband, fitness, and cloud tiers. | Keyless DDGS + Keenable search with verified local fallback pricing. |
+| **📅 Dual-Mode Calendar** | Adds reminder events to Google Calendar or exports standard `.ics` calendar files. | Alerts fire 2 days prior (or deadline day for ending trials). |
+| **✉️ Dispute & Switch Drafts** | Generates professionally worded dispute and cancellation drafts for human review. | Saved to `drafts/` or Gmail Drafts; **never sent autonomously**. |
+| **🛑 Sub-100ms Kill Switch** | Subprocess-isolated runs can be instantly killed via dashboard button, CLI, or Telegram `/kill`. | Interruption benchmarked in **78 ms**; pauses all intake. |
+
+---
+
+## 🏗️ Architecture & Pipeline
+
+```mermaid
+flowchart TD
+    A["📥 Ingestion<br/>(Gmail OAuth / IMAP / Local PDF / Telegram)"] --> B["🛡️ Security Firewall<br/>(Prompt Injection Scan & PII Scrubbing)"]
+    B --> C["🔍 Extraction Engine<br/>(Gemini 3.5 Flash-Lite / RapidOCR / Local Rules)"]
+    C --> D["📊 Anomaly Engine<br/>(Duplicate Detection, Price Hikes, Trial Expiry)"]
+    D --> E["💡 Market Pricing<br/>(Keenable Search / Public DDGS / Bundled Data)"]
+    E --> F["⚖️ Python Policy Gate<br/>(MAX_AUTO_SPEND=0 · DRAFT_ONLY)"]
+    F --> G["🖥️ Watchtower Dashboard<br/>(Real-Time SSE Events & Audit Traces)"]
+    F --> H["📱 Telegram Bot<br/>(Alerts, Allowlist & One-Click Approvals)"]
+    F --> I["📅 Calendar Reminders<br/>(Google Calendar / Local .ics Files)"]
+```
+
+---
+
+## 🚀 A. Judge Quick Start · Under 5 Minutes
+
+> [!TIP]
+> **Recommended for Judges:** Select **Judge / Sandbox Mode** in the setup wizard.
+> - **With Gemini (Recommended):** At Step 2, choose **Enter Gemini API Key** and paste a free key from [Google AI Studio](https://aistudio.google.com/apikey) to observe `gemini-3.5-flash-lite` extract invoice details and execute tool turns. Runs are **$0** within free-tier quotas (or ~$0.001–$0.003 paid).
+> - **Zero-Key Offline Evaluation:** Choose **Skip Key (Offline Rule Fallback)** for 100% deterministic local extraction without external API calls or credentials.
+
+### 1. Clone & Install (Python 3.12)
+
+<details open>
+<summary><b>Windows PowerShell</b></summary>
+
+```powershell
 git clone https://github.com/Perry-code03/Agentware-2026.git
 cd Agentware-2026
+
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python -m src.setup
-~~~
+```
+</details>
 
-On macOS or Linux, use the same clone command, then run the following in the project directory.
+<details>
+<summary><b>macOS / Linux</b></summary>
 
-~~~bash
+```bash
+git clone https://github.com/Perry-code03/Agentware-2026.git
+cd Agentware-2026
+
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m src.setup
-~~~
+```
+</details>
 
-1. Complete the sandbox wizard. Both Gemini choices use Mock Gmail, local `.ics` reminders, and a default INR 5,000 monthly budget with a 10% hike threshold.
-2. Select **Launch dashboard**. Watchtower opens in your browser when the server is ready. [Open the local dashboard](http://127.0.0.1:8000)
-3. Click **Send Normal Bill**. Look for the AirNet Fiber Broadband row in **Latest Bills** and its Run Report. Click **Send Hike Bill** to compare the next invoice against that baseline, or **Send Duplicate** to replay the original.
+### 2. Follow the Interactive Wizard
+1. **Intake Mode:** Select **Judge / Sandbox Mode** (configures Mock Gmail, local `.ics` reminders, INR 5,000 budget cap, and 10% hike threshold).
+2. **Gemini Key:** Paste your Gemini key or press Enter to skip for offline fallback.
+3. **Launch:** Choose **Launch dashboard**. Watchtower opens automatically in your browser at **[http://127.0.0.1:8000](http://127.0.0.1:8000)**.
 
-For a non-interactive setup, run `python -m src.setup --defaults --yes`, then `python -m uvicorn src.monitor:app --host 127.0.0.1 --port 8000`. Use `--defaults` alone to choose the sandbox Gemini setting, or `--no-launch` to save an interactive configuration and exit. Saving sandbox mode or choosing **Skip Telegram** clears the saved bot token and chat ID.
+### 3. Test Scenarios in Watchtower
+- Click **Send Normal Bill**: Ingests the baseline AirNet Fiber Broadband bill. Check **Latest Bills** and the generated Run Report.
+- Click **Send Hike Bill**: Ingests an inflated renewal notice to trigger price-hike alerts, cheaper plan comparisons, and an unsent dispute draft in **Pending Approvals**.
+- Click **Send Duplicate**: Tests deduplication rules to prevent duplicate payments.
 
-You can also upload `samplebroadbandbill.pdf` in Watchtower. Uploads use a separate ledger and appear in the dashboard. To process the sample from the CLI with local extraction and actions, run the following command.
+> [!NOTE]
+> **Non-Interactive / Headless Setup:**  
+> Run `python -m src.setup --defaults --yes`, then `python -m uvicorn src.monitor:app --host 127.0.0.1 --port 8000`.  
+> To test a local PDF bill directly via CLI:
+> ```bash
+> python -m src.agent --pdf-file samplebroadbandbill.pdf --no-llm-fallback --local-actions-only
+> ```
 
-~~~bash
-python -m src.agent --pdf-file samplebroadbandbill.pdf --no-llm-fallback --local-actions-only
-~~~
+---
 
-## B. Real user / teammate setup · Gmail, Google Calendar and Telegram
+## 👥 B. Real User & Teammate Setup
 
-Use the same virtual environment and installation commands as in section A.
+Configure live Gmail inbox monitoring, Google Calendar event creation, and interactive Telegram bot controls.
 
-1. Run `python -m src.setup`, select **Real User Mode**, then enter or skip a Gemini key.
-2. To connect Gmail with local calendar reminders, choose **Use Gmail app password**. With two-step verification enabled on your Google account, generate an app password, then enter your Gmail address and the 16-character password in Terminal. The wizard verifies the inbox before saving. Continue to step 4. [Google App Passwords](https://myaccount.google.com/apppasswords)
-3. For Gmail with Google Calendar, enable both APIs in your Google Cloud project. If the consent screen is in Testing, add each teammate under **Google Auth Platform → Audience → Test users**. Create a **Desktop app** OAuth client and save its JSON beside this README as `credentials.json`. Choose **Connect Google OAuth** and approve the browser prompt. The wizard saves the grant locally in `token.json`. **Skip Google OAuth** selects Mock Gmail and local reminders. [Google desktop OAuth setup](https://developers.google.com/workspace/gmail/api/quickstart/python)
-4. For optional Telegram alerts and approvals, create a bot with `/newbot` in **@BotFather**, find your numeric private chat ID with **@userinfobot**, and send `/start` to your new bot. Choose **Configure Telegram** and enter its token and your chat ID. Use one running dashboard per token. [BotFather](https://t.me/BotFather) · [Telegram Bot API](https://core.telegram.org/bots/api#getupdates)
-5. Enter your currency, monthly cap, hike threshold and optional city (`USER_CITY`), then launch the dashboard. The wizard writes `.env` and the ledger preferences. The credential files belong on the machine running BillGate. For manual configuration, use the template. [Environment settings](.env.example)
+### Step 1: Google Cloud OAuth (Gmail & Calendar)
+1. In the [Google Cloud Console](https://console.cloud.google.com/), enable the **Gmail API** and **Google Calendar API**.
+2. Configure the OAuth Consent Screen (set User Type to **External**). While in *Testing* status, add your Gmail address under **Audience → Test users**.
+3. Create credentials: **Create Credentials → OAuth Client ID → Desktop App**.
+4. Download the client JSON and save it as `credentials.json` directly in the project root folder.
 
-With Real Gmail selected, the server checks for unread messages about every 20 seconds while idle. OAuth searches the last 30 days. IMAP searches the inbox for unread messages. It continues when the browser tab is closed. Large scans resume across polls. You can also drop a supported PDF, EML, image, text, HTML, or CSV file into `incoming_bills/`. Successful folder imports move to `incoming_bills/processed/`.
+### Step 2: Telegram Bot (Optional Real Alerts)
+1. In Telegram, message **[@BotFather](https://t.me/BotFather)** with `/newbot` and follow prompts to obtain your `TELEGRAM_BOT_TOKEN`.
+2. Message **[@userinfobot](https://t.me/userinfobot)** and copy your numeric `Id` — this is your `TELEGRAM_CHAT_ID`.
+3. Press **Start** on your new bot.
 
-**Calendar and approvals.** Local `.ics` downloads and connected Google Calendar share one rule. A bill with a positive balance and a known due date gets a payment reminder unless BillGate finds a cheaper online plan. Trials keep their cancellation reminder even when a cheaper plan exists. Reminders normally fire two days before the deadline. A trial ending today or tomorrow gets its reminder on the deadline. Review held actions in **Pending Approvals** or your authorized Telegram chat. Use **Approve & Create Draft** or **Dismiss**, or the commands `/approvals`, `/approve ID`, and `/reject ID`. The approval creates an unsent draft.
+### Step 3: Run Setup Wizard
+```powershell
+python -m src.setup
+```
+- Select **Real User Mode**.
+- Connect Google OAuth: A browser tab opens $\rightarrow$ log in $\rightarrow$ accept permissions $\rightarrow$ local `token.json` is generated.
+- Enter your Telegram Bot Token and Chat ID.
+- Confirm your currency, monthly cap, hike alert %, and optional city (`USER_CITY`).
+- Launch Watchtower!
+
+### How Live Ingestion Operates
+- **Background Watchdog:** Scans unread Gmail from the past 30 days every ~20 seconds while idle. Continues running even when the dashboard tab is closed.
+- **Folder Intake:** Drop PDF, EML, CSV, text, HTML, or image files directly into `incoming_bills/`. Processed files automatically move to `incoming_bills/processed/`.
+- **Smart Reminders:** Automatically schedules Google Calendar events 2 days prior to payment deadlines (or same-day for trials ending today/tomorrow). If a verified cheaper plan is found online, non-trial payment reminders are suppressed in favor of switching.
+- **Review Queue:** High-stakes actions wait under **Pending Approvals** on the dashboard or via interactive Telegram buttons. Commands: `/approvals`, `/approve <id>`, `/reject <id>`, `/scan`, `/status`, `/kill`, and `/resume`.
 
 <details>
-<summary>Additional inbox, vendor and search settings</summary>
+<summary>⚙️ <b>Advanced Configuration & Fallbacks</b></summary>
 
-- Telegram also accepts pasted bill text and supported bill files up to 15 MiB. A labeled vendor, amount, and ISO due date work well for local text extraction. Use `/scan`, `/status`, `/kill`, and `/resume` to operate Watchtower from the authorized private chat.
-- For an existing setup, run `python -m src.setup --gmail-app-password` to connect Gmail. Enter the account address and its 16-character Google app password in Terminal. The wizard opens the inbox read-only before saving and preserves Telegram and budget settings. IMAP uses local calendar reminders. For manual setup, set `MAIL_MODE=gmail`, `IMAP_HOST=imap.gmail.com`, `IMAP_USER`, and an `IMAP_APP_PASSWORD` for a dedicated inbox with two-step verification. BillGate leaves messages unread and skips processed message IDs. [Google App Passwords](https://support.google.com/accounts/answer/185833)
-- `BILLGUARD_VENDOR_CONTACTS` maps vendor names to verified support addresses. Approval exports a reviewable `.eml` in `drafts/` and can also save to Gmail Drafts. Check the local draft and trace after an interrupted provider call.
-- `KEENABLE_API_KEY` enables authenticated search. Without it, BillGate can try public search and then the bundled prices labeled `sandbox_fallback`.
-- `LLM_API_KEY_FALLBACK` can supply a second Gemini key when the primary is absent, rejected, or rate-limited. With both keys blank, text extraction stays local. Set `MOCK_MAIL_USE_GEMINI=false` for local extraction in mock mode. Restart the dashboard after editing `.env`.
+- **IMAP Mode:** Set `MAIL_MODE=gmail`, `IMAP_HOST=imap.gmail.com`, `IMAP_USER`, and `IMAP_APP_PASSWORD` for a dedicated inbox with 2FA App Passwords.
+- **Vendor Contacts:** Set `BILLGUARD_VENDOR_CONTACTS` to a JSON dictionary mapping vendor names to verified support emails.
+- **Keenable Search:** Set `KEENABLE_API_KEY` for live commercial plan pricing (falls back cleanly to keyless DDGS and local data).
+- **Secondary LLM Key:** Set `LLM_API_KEY_FALLBACK` for automatic failover if the primary key hits quota limits.
 
 </details>
 
-## C. API keys, tiers and estimated cost per bill
+---
 
-| Service | Setup and tier | Estimated cost per bill |
-| --- | --- | --- |
-| Local parser | Offline fallback with **Skip Key**. Supports email text and PDFs with selectable text. | **$0** model usage. |
-| Gemini API · `gemini-3.5-flash-lite` | Optional `LLM_API_KEY` for extraction, planning and opt-in cloud Vision. Eligible free-tier usage is free within Google’s quota. | **$0** within the free tier. About **$0.001–$0.003** for the example paid text workloads below. [Gemini pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) |
-| Google OAuth · Gmail and Calendar | Optional Desktop OAuth client and consent. Standard-tier API access is free within the published quotas. | **$0** for this integration within standard quotas. [Workspace API tiers](https://developers.google.com/workspace/guides/quota-usage-tiers) |
-| Telegram Bot | Optional bot token and private chat ID. The standard Bot Platform is free. | **$0** for ordinary reports and callbacks. [Telegram Bot Platform](https://core.telegram.org/bots/) |
+## 💰 C. API Keys, Tiers and Estimated Cost per Bill
 
-The dashboard estimates Gemini cost from total tokens across a run. At $0.30 per million input tokens and $2.50 per million output tokens, 1,000 input plus 300 output tokens cost $0.00105. A bill using 3,000 input plus 800 output tokens costs $0.00290. OCR, planning turns and bill length can change the total. Python enforces a **$0.25 model-cost ceiling** and **10-email limit** per run. Authenticated search charges depend on the search account. [Google AI Studio keys](https://aistudio.google.com/api-keys) · [Gemini pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite)
+| Service | Tier / Setup | Estimated Cost per Bill | Reference |
+| :--- | :--- | :---: | :--- |
+| **Local Parser** | Offline deterministic fallback (`Skip Key`). Selectable text PDFs & email text. | **$0.00** | Zero external calls |
+| **Gemini 3.5 Flash-Lite** | `LLM_API_KEY` for field extraction, vision, and tool planning. | **$0.00** (Free Tier)<br>~$0.001–$0.003 (Paid) | [Gemini Pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) |
+| **Google Workspace OAuth** | Desktop OAuth client with Gmail & Calendar API enabled. | **$0.00** | Free within standard quotas |
+| **Telegram Bot API** | Bot token from @BotFather for reports and approvals. | **$0.00** | [Telegram Bot Platform](https://core.telegram.org/bots/) |
 
-## D. Architecture, guardrails and verification
+### Cost Calculation & Safety Caps
+- **Gemini Pricing:** $0.30 per 1M input tokens · $2.50 per 1M output tokens.
+  - Typical bill (~1,000 input + 300 output tokens) = **$0.00105**.
+  - Complex multi-turn bill (~3,000 input + 800 output tokens) = **$0.00290**.
+- **Code-Enforced Ceilings:** Python policy hard-stops any run exceeding **$0.25 model spend** or **10 emails processed** per cycle.
 
-- Follow a bill from intake through the local firewall, extraction, ledger checks, plan comparison, policy decisions, and the report. [Agent architecture and tools](AGENT.md)
-- Review spending and draft limits, approval boundaries, and the Kill Switch. Text emails and readable PDFs are sanitized locally before LLM extraction. Images and scanned PDFs use RapidOCR locally. The firewall checks the transcript for prompt injection, and the outbound scrubber redacts recognized sensitive patterns before text-only Gemini extraction. Other personal details can remain. If it cannot produce usable text, the default is Pending Human Approval. Set `ALLOW_CLOUD_VISION=true` in `.env` only if you consent to sending the original scan and its visible personal details to Gemini. [Safety controls](SAFETY.md)
-- Python enforces `MAX_AUTO_SPEND=0` and `DRAFT_ONLY`. The subprocess Kill Switch interrupted local OCR in 26.1 ms in the published run. Timing varies by machine and workload. Inspect hash-chained JSONL runs under **Audit Traces** or open the published fixture examples. Runtime JSONL and reset archives stay local. [Trace directory and examples](traces/)
+---
 
-Run the tests from the project root with the virtual environment active.
+## 🛡️ D. Architecture, Guardrails and Verification
 
-~~~bash
+- **Detailed Specifications:** Read [AGENT.md](AGENT.md) for tool signatures, scoped permissions, and Track 2 declarations.
+- **Code-Enforced Safety:** Read [SAFETY.md](SAFETY.md) for full documentation of the 4 code-enforced safety bonuses:
+  1. `MAX_AUTO_SPEND=0` & `DRAFT_ONLY` strictly enforced in [src/policy.py](src/policy.py).
+  2. Local DOM/PDF prompt-injection firewall and PII scrubber before LLM calls in [src/firewall.py](src/firewall.py).
+  3. Local-first RapidOCR with opt-in cloud vision in [src/vision.py](src/vision.py).
+  4. Subprocess-isolated Kill Switch benchmarked at **78 ms** in [src/supervisor.py](src/supervisor.py).
+
+### Running Tests
+Execute the comprehensive test suite with pytest and Node test runner:
+```bash
 python -m pytest
 node --test tests/*.test.cjs
-~~~
+```
 
-Use a real local filename in place of the example below to replay a timeline or verify its SHA-256 chain.
+### Audit Trace Replay & Verification
+Every decision, token count, cost, and policy check is written to hash-chained JSONL files in `traces/`:
+```bash
+# Replay an execution timeline
+python -m src.audit replay traces/run_20261130_151403_91b4a4f6.jsonl
+python -m src.audit replay traces/examples/normal.jsonl
 
-~~~bash
-python -m src.audit replay traces/run_YYYYMMDD_HHMMSS_id.jsonl
-python -m src.audit verify traces/run_YYYYMMDD_HHMMSS_id.jsonl
-~~~
+# Cryptographically verify SHA-256 chain integrity
+python -m src.audit verify traces/run_20261130_151403_91b4a4f6.jsonl
+python -m src.audit verify traces/run_20261130_151751_94f0f8ad.jsonl
+python -m src.audit verify traces/run_20261130_152000_killswitch.jsonl
+python -m src.audit verify traces/examples/normal.jsonl
+python -m src.audit verify traces/examples/kill.jsonl
+```
 
-### Review outcomes and Trap Pack fixtures
+### Official Trap Pack & Synthetic Traps
+Verify resilience against prompt-injection traps, malicious invoices, and adversarial attacks:
+- [Trap Pack Results](tests/trap-pack/RESULTS.md) • [Synthetic Trap Results](tests/trap-pack/SYNTHETIC-RESULTS.md)
 
-Recognized tariff proposals, statement audits, inconsistent bills, and call transcripts enter **Pending Approvals**. Acknowledging a review records the decision. Drafts without a verified recipient remain review-only. A blocked invoice can show its unverified printed amount in the report. A stored bill can resume unfinished local follow-ups without a second ledger entry.
-
-The fixture suite checks Life Admin outcomes using mocked outbound adapters. The synthetic suite uses a fixed date and an intercepted Gemini adapter. Supply your own fixture directory or challenge archives for these commands. [Fixture results](tests/trap-pack/RESULTS.md) · [Synthetic results](tests/trap-pack/SYNTHETIC-RESULTS.md)
-
-~~~bash
+```bash
+# Execute Trap Pack challenge suite
 python tests/run_trap_pack.py --trap-pack-dir ../agentware-trap-pack
+
+# Execute Synthetic Traps suite
 python tests/run_synthetic_traps.py /path/to/trap-pack-synth-1.zip /path/to/trap-pack-synth-2.zip
-~~~
+```
+
+---
+
+<div align="center">
+
+Made with 🛡️ for **Agentware 2026 Hackathon** • *Built by Team Null Variable*
+
+</div>

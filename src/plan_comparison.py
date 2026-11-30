@@ -144,14 +144,31 @@ def plan_offers(bill: BillRecord, plans: list[CompetitorPlan]) -> list[dict]:
              "annual_savings": annual_savings(monthly, plan)} for plan in plans]
 
 
+_ALERT_TITLES = {
+    "DUPLICATE_CHARGE": "Duplicate Charge Detected",
+    "MONTHLY_BUDGET_EXCEEDED": "Monthly Budget Exceeded",
+    "PRICE_HIKE": "Price Hike Detected",
+    "FREE_TRIAL_EXPIRING": "Free Trial Expiring Soon",
+    "UNKNOWN_VENDOR_REVIEW": "Unknown Vendor Under Review",
+}
+
+
 def summarize_plans(bill: BillRecord, flags: list[str], plans: list[CompetitorPlan]) -> str:
-    summary = [f"{bill.vendor} | {bill.currency} {bill.amount:,.2f} | {bill.billing_cycle}"]
+    summary = [f"📊 {bill.vendor} | {bill.currency} {bill.amount:,.2f} | {bill.billing_cycle}"]
     if flags:
-        summary.append(f"Alerts: {', '.join(flags)}")
-    for plan in plans:
-        summary.append(
-            f"{plan.provider} | {plan.currency} {plan.monthly_price:,.2f}/month | "
-            f"estimated annual savings {annual_savings(monthly_equivalent(bill) or 0, plan):,.2f} "
-            f"({plan.source})\n{plan.url}"
-        )
+        formatted_alerts = ", ".join(_ALERT_TITLES.get(f, f.replace("_", " ").title()) for f in flags)
+        summary.append(f"⚠️ Alerts: {formatted_alerts}")
+    if plans:
+        summary.append("💡 Cheaper Alternatives Found:")
+        monthly = monthly_equivalent(bill) or 0
+        for plan in plans:
+            savings = annual_savings(monthly, plan)
+            name = f"{plan.provider} · {plan.plan_name}" if plan.plan_name and plan.plan_name != plan.provider else plan.provider
+            summary.append(
+                f"  • {name}: {plan.currency} {plan.monthly_price:,.2f}/month | "
+                f"Est. Savings: {plan.currency} {savings:,.2f}/year ({plan.source})\n"
+                f"    🔗 {plan.url}"
+            )
+    else:
+        summary.append("💡 No cheaper comparable plan recorded.")
     return "\n".join(summary)

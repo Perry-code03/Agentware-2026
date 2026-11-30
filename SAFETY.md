@@ -19,4 +19,4 @@ With Gemini extraction disabled, the local parser handles text and selectable-te
 
 Local `.ics` and connected Google Calendar use the same deadline rule. A trial gets a cancellation reminder. A regular bill gets a payment reminder when it has a positive balance, a known due date and no cheaper online plan. A cheaper bundled fallback alone keeps the reminder eligible. Skipped online-plan reminders are recorded in the audit trail and the Run Report.
 
-The configured private Telegram chat can approve or dismiss a pending action and receive a confirmation. The CLI flag `--local-actions-only` keeps eligible actions local and records skipped Telegram reports in the audit trail. [Telegram approvals](src/telegram_approvals.py) · [Safety specification](SAFETY_SPEC.md)
+The configured private Telegram chat can approve or dismiss a pending action and receive a confirmation. The CLI flag `--local-actions-only` keeps eligible actions local and records skipped Telegram reports in the audit trail. [Telegram approvals](src/telegram_approvals.py) · [Safety specification](docs/SAFETY_SPEC.md)
