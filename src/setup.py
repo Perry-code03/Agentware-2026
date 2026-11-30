@@ -78,7 +78,8 @@ def main(argv: list[str] | None = None, *, env_path: Path = Path(".env"),
     console = console if console is not None else Console()
     header(console)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--defaults", action="store_true", help="Choose sandbox mode and ask about the Gemini key.")
+    parser.add_argument("--defaults", action="store_true",
+                        help="Choose sandbox mode and prompt for a free Gemini key (recommended) or offline rules.")
     parser.add_argument("--yes", action="store_true", help="Save offline sandbox defaults without prompts or launch.")
     parser.add_argument("--no-launch", action="store_true", help="Save settings without launching the BillGate dashboard.")
     args = parser.parse_args(argv)

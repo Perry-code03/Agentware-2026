@@ -82,14 +82,16 @@ def test_judge_path_layout_and_offline_defaults(wizard, tmp_path):
     assert """◆  Step 1 of 3 · Choose a mode
 │
 │  ❯ ● Judge / Sandbox Mode (Recommended)
-│      Safe local run with mock data — no live credentials
+│      Safe local run with mock data — no live credentials required
 │
 │    ○ Real User Mode
 │      Connects live Gmail, Google Calendar, and Telegram
 │
 └  ↑/↓ navigate · Enter confirm · Ctrl+C cancel""" in screens
     assert "◆  Step 2 of 3 · Gemini API Key" in screens
-    assert "❯ ● Enter Gemini API Key" in screens and "○ Skip Key (Offline Rule Fallback)" in screens
+    assert "❯ ● Enter Gemini API Key (Recommended)" in screens
+    assert "Unlocks live Gemini 3.5 Flash-Lite tool-calling & vision OCR" in screens
+    assert "○ Skip Key (Offline Rule Fallback)\n│      Zero-key local mode — deterministic rule extraction only" in screens
     assert "◇  Choose a mode · Judge / Sandbox Mode (Recommended)" in transcript
     assert "◇  Gemini API Key · Offline Rule Fallback" in transcript
     assert "◆  Step 3 of 3 · Confirm & Launch" in transcript and "INR / 5000 / 10%" in transcript
@@ -102,7 +104,7 @@ def test_judge_path_layout_and_offline_defaults(wizard, tmp_path):
 
 def test_interactive_defaults_only_asks_about_gemini_and_masks_input(wizard, tmp_path):
     transcript, screens = wizard(["--defaults", "--no-launch"], ENTER, ("fixture-key-123", ENTER))
-    assert "❯ ● Enter Gemini API Key" in screens
+    assert "❯ ● Enter Gemini API Key (Recommended)" in screens
     assert dotenv_values(tmp_path / ".env")["LLM_API_KEY"] == "fixture-key-123"
     assert "fixture-key-123" not in screens + transcript
     assert "****" in screens and "••••" in transcript
@@ -126,6 +128,7 @@ def test_real_mode_can_skip_oauth_and_enter_budget_rules(wizard, tmp_path):
     for number, title in enumerate(("Choose a mode", "Gemini API Key", "Google OAuth (Gmail + Calendar)",
                                     "Telegram Alerts (Optional)", "Budget Rules & Launch"), 1):
         assert f"◆  Step {number} of 5 · {title}" in screens
+    assert "❯ ● Enter Gemini API Key (Recommended)" in screens and "○ Skip Key (Offline Rule Fallback)" in screens
     assert "credentials.json is missing" in screens and "@BotFather" in screens and "@userinfobot" in screens
     assert "◇  Google OAuth (Gmail + Calendar) · Skipped" in transcript
     rules = Ledger(tmp_path / "ledger.db").preferences.rules()

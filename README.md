@@ -6,7 +6,11 @@
 
 BillGate reads invoices and renewal notices, tracks recurring costs in SQLite, flags price hikes, duplicate charges and expiring trials, and compares cheaper plans. The Watchtower dashboard shows each decision as it happens. BillGate can prepare an email draft or schedule a reminder. Spending is locked at zero.
 
-## A. Judge quick start · under 5 minutes, zero credentials
+## A. Judge quick start · under 5 minutes
+
+> **Recommended for judges.** During `python -m src.setup`, select **Judge / Sandbox Mode**. At Step 2, choose **Enter Gemini API Key (Recommended)** and paste a free key to see Gemini 3.5 Flash-Lite reason about bills, call tools, and read scanned PDFs or images with Vision OCR. Eligible runs are free within the free-tier quota. A typical paid text run costs about **$0.001–$0.003**. [Get a Gemini key at aistudio.google.com](https://aistudio.google.com/apikey)
+>
+> For offline evaluation with zero credentials, choose **Skip Key (Offline Rule Fallback)**. BillGate uses deterministic rules to extract bills from email text and PDFs with selectable text.
 
 Start with Git and Python **3.12** installed. The first setup downloads Python packages. In Windows PowerShell, run the following commands.
 
@@ -28,7 +32,7 @@ python -m pip install -r requirements.txt
 python -m src.setup
 ~~~
 
-1. Select **Judge / Sandbox Mode (Recommended)**, then **Skip Key (Offline Rule Fallback)**. The wizard saves Mock Gmail, local `.ics` reminders, and a default INR 5,000 monthly budget with a 10% hike threshold.
+1. Complete the sandbox wizard. Both Gemini choices use Mock Gmail, local `.ics` reminders, and a default INR 5,000 monthly budget with a 10% hike threshold.
 2. Select **Launch dashboard**. Watchtower opens in your browser when the server is ready. [Open the local dashboard](http://127.0.0.1:8000)
 3. Click **Send Normal Bill**. Look for the AirNet Fiber Broadband row in **Latest Bills** and its Run Report. Click **Send Hike Bill** to compare the next invoice against that baseline, or **Send Duplicate** to replay the original.
 
@@ -69,7 +73,7 @@ With Real Gmail selected and OAuth connected, the server checks unread Gmail fro
 
 | Service | Setup and tier | Estimated cost per bill |
 | --- | --- | --- |
-| Local parser | Judge default. No API key. Supports email text and PDFs with selectable text. | **$0** model usage. |
+| Local parser | Offline fallback with **Skip Key**. Supports email text and PDFs with selectable text. | **$0** model usage. |
 | Gemini API · `gemini-3.5-flash-lite` | Optional `LLM_API_KEY` for extraction, planning and Vision OCR. Eligible free-tier usage is free within Google’s quota. | **$0** within the free tier. About **$0.001–$0.003** for the example paid text workloads below. [Gemini pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) |
 | Google OAuth · Gmail and Calendar | Optional Desktop OAuth client and consent. Standard-tier API access is free within the published quotas. | **$0** for this integration within standard quotas. [Workspace API tiers](https://developers.google.com/workspace/guides/quota-usage-tiers) |
 | Telegram Bot | Optional bot token and private chat ID. The standard Bot Platform is free. | **$0** for ordinary reports and callbacks. [Telegram Bot Platform](https://core.telegram.org/bots/) |

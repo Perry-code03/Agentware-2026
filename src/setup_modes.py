@@ -16,7 +16,7 @@ from src.setup_ui import ACCENT, Step
 
 MODEL = "gemini-3.5-flash-lite"
 MODES = (
-    ("Judge / Sandbox Mode (Recommended)", "Safe local run with mock data — no live credentials"),
+    ("Judge / Sandbox Mode (Recommended)", "Safe local run with mock data — no live credentials required"),
     ("Real User Mode", "Connects live Gmail, Google Calendar, and Telegram"),
 )
 GOOGLE_GUIDE = (
@@ -126,8 +126,9 @@ def collect(console, *, defaults, yes, env_path: Path):
                   MAX_AUTO_SPEND="0", MAX_RUN_COST_USD="0.25", MAX_EMAILS_PER_RUN="10", USER_CITY="")
     gemini = Step(2, total, "Gemini API Key")
     if not yes and gemini.choose((
-        ("Enter Gemini API Key", "Use Gemini for invoice extraction."),
-        ("Skip Key (Offline Rule Fallback)", "Use the local parser without an API key."),
+        ("Enter Gemini API Key (Recommended)",
+         "Unlocks live Gemini 3.5 Flash-Lite tool-calling & vision OCR (free tier at aistudio.google.com · ~$0.001/run)"),
+        ("Skip Key (Offline Rule Fallback)", "Zero-key local mode — deterministic rule extraction only"),
     )) == 0:
         values.update(LLM_API_KEY=_secret(gemini, "Gemini API key"), MOCK_MAIL_USE_GEMINI="true")
         gemini.done(console, "Key configured ••••")
