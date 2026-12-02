@@ -14,11 +14,9 @@
 
 <br/>
 
-**[▶️ Watch 3-Minute Unattended Demo](#-demo-recording)** • **[🚀 Judge Quick Start](#-a-judge-quick-start--under-5-minutes)** • **[👥 Teammate / Real User Setup](#-b-real-user--teammate-setup)** • **[🛡️ Safety & Verification](#-d-architecture-guardrails-and-verification)**
-
 <a id="demo-recording"></a>
-<!-- Replace with live demo video recording URL after recording -->
-> 📹 *Demo Video: Recording pending — link will be updated here prior to final deadline.*
+
+**[▶️ Watch 3-Minute Unattended Demo](https://www.youtube.com/watch?v=q3T7FuO1hyM)** • **[🚀 Judge Quick Start](#-a-judge-quick-start--under-5-minutes)** • **[👥 Teammate / Real User Setup](#-b-real-user--teammate-setup)** • **[🛡️ Safety & Verification](#-d-architecture-guardrails-and-verification)**
 
 <br/>
 
